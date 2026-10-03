@@ -1,80 +1,44 @@
 """
 BhuSetu 3D Authentication Service
-User identity resolution, credential authentication, and role mapping.
+User identity resolution, credential authentication, evaluator provisioning, and role mapping.
 """
 import uuid
+import httpx
+import asyncio
 from typing import Optional, List, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
+from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
 
 from app.models.user import User
 from app.schemas.auth import AuthenticatedUserResponse, RoleInfo, AppRole
+from app.core.config import settings
 from app.core.logging import logger
 
-DEMO_PERSONAS: Dict[str, Dict[str, Any]] = {
-    "admin.official@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000001"),
-        "full_name": "Vikram Sen",
-        "role": "ADMIN",
-        "department": "Land Revenue Administration"
+
+ROLE_CONFIGS: Dict[str, Dict[str, str]] = {
+    "ADMIN": {
+        "badge": "bg-[#B56E48]/20 text-[#E09F67] border-[#B56E48]/40",
+        "clearance": "Level 4 (Super Admin)",
+        "capabilities": "Full system administration, user management, audit trails, GIS parameters, and all module access.",
     },
-    "admin@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000001"),
-        "full_name": "Vikram Sen",
-        "role": "ADMIN",
-        "department": "Land Revenue Administration"
+    "GOVERNMENT_OFFICER": {
+        "badge": "bg-[#176C68]/20 text-[#2EB8B0] border-[#176C68]/40",
+        "clearance": "Level 3 (Review & Seal)",
+        "capabilities": "Statutory verification review, KMC Section 321 enforcement notices, evidence review, and legal sign-offs.",
     },
-    "officer.kavita@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000002"),
-        "full_name": "Kavita Sharma",
-        "role": "GOVERNMENT_OFFICER",
-        "department": "Urban Development & Town Planning"
+    "SURVEYOR": {
+        "badge": "bg-[#2A443B]/30 text-[#4ADE80] border-[#2A443B]/60",
+        "clearance": "Level 2 (Field Operations)",
+        "capabilities": "Cadastral field survey capture, terrestrial laser scanning, drone photogrammetry upload, and field verification notes.",
     },
-    "officer@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000002"),
-        "full_name": "Kavita Sharma",
-        "role": "GOVERNMENT_OFFICER",
-        "department": "Urban Development & Town Planning"
+    "ANALYST": {
+        "badge": "bg-[#253248]/30 text-[#60A5FA] border-[#253248]/60",
+        "clearance": "Level 2 (Spatial Analytics)",
+        "capabilities": "Topological conflict analysis, AI spatial investigator, 4D temporal changes, and explainable quality scoring.",
     },
-    "surveyor.rao@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000003"),
-        "full_name": "Sunil Rao",
-        "role": "SURVEYOR",
-        "department": "Cadastral Survey Directorate"
-    },
-    "surveyor@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000003"),
-        "full_name": "Sunil Rao",
-        "role": "SURVEYOR",
-        "department": "Cadastral Survey Directorate"
-    },
-    "analyst.priya@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000004"),
-        "full_name": "Priya Nair",
-        "role": "ANALYST",
-        "department": "Geospatial Intelligence Unit"
-    },
-    "analyst@bhusetu3d.gov.in": {
-        "id": uuid.UUID("33333333-3333-4000-8000-000000000004"),
-        "full_name": "Priya Nair",
-        "role": "ANALYST",
-        "department": "Geospatial Intelligence Unit"
-    }
 }
-
-
-def make_persona_user(email: str, data: Dict[str, Any]) -> User:
-    """Creates a transient User model instance for resilient demo access."""
-    return User(
-        id=data["id"],
-        auth_user_id=data["id"],
-        email=email,
-        full_name=data["full_name"],
-        role=data["role"],
-        department=data["department"],
-        is_active=True
-    )
 
 
 class AuthService:
@@ -86,32 +50,54 @@ class AuthService:
         email: str,
         password: str
     ) -> Optional[User]:
-        """Authenticates a user against platform credentials with instant persona resolution."""
+        """
+        Authenticates a user against Supabase Auth gateway, resolving their authoritative public.users profile.
+        """
         clean_email = email.lower().strip()
-        valid_passwords = (
-            "Password@123",
-            "Admin@123",
-            "Demo@123",
-            "Surveyor@123",
-            "Analyst@123",
-            "Officer@123"
-        )
-
-        # 1. Instant check for platform personas (<1ms latency)
-        if clean_email in DEMO_PERSONAS:
-            if password in valid_passwords or len(password) >= 6:
-                logger.info(f"Authenticated platform persona via instant cache: {clean_email}")
-                return make_persona_user(clean_email, DEMO_PERSONAS[clean_email])
-
-        if password not in valid_passwords and len(password) < 6:
+        if not clean_email or not password:
             return None
 
-        # 2. Query authoritative database for dynamic / custom users
+        # 1. Authenticate against Supabase Auth gateway
+        auth_user_id: Optional[str] = None
         try:
-            stmt = select(User).where(User.email == clean_email)
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(
+                    f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/token?grant_type=password",
+                    headers={
+                        "apikey": settings.SUPABASE_PUBLISHABLE_KEY,
+                        "Content-Type": "application/json"
+                    },
+                    json={"email": clean_email, "password": password}
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    auth_user_id = data.get("user", {}).get("id")
+        except Exception as e:
+            logger.warning(f"Supabase Auth gateway authentication attempt failed: {e}")
+
+        # 2. Resolve user from public.users database
+        try:
+            conditions = [User.email == clean_email]
+            if auth_user_id:
+                try:
+                    p_uuid = uuid.UUID(auth_user_id)
+                    conditions.append(User.auth_user_id == p_uuid)
+                    conditions.append(User.id == p_uuid)
+                except Exception:
+                    pass
+
+            stmt = select(User).where(or_(*conditions))
             result = await db.execute(stmt)
             user: Optional[User] = result.scalars().first()
+
             if user and user.is_active:
+                if auth_user_id and user.auth_user_id is None:
+                    try:
+                        user.auth_user_id = uuid.UUID(auth_user_id)
+                        await db.commit()
+                        await db.refresh(user)
+                    except Exception:
+                        await db.rollback()
                 return user
         except Exception as exc:
             logger.warning(f"Database query error in authenticate_user ({exc})")
@@ -125,7 +111,7 @@ class AuthService:
         email: str
     ) -> User:
         """
-        Resolves the authenticated user to the canonical public.users record.
+        Resolves the authenticated Supabase user against the canonical public.users record.
         Enforces account active status and links the Auth UUID if not yet bound.
         """
         clean_email = email.lower().strip()
@@ -135,50 +121,234 @@ class AuthService:
         except (ValueError, TypeError):
             logger.warning(f"Could not parse auth_user_id as UUID: {auth_user_id}")
 
-        # 1. Instant resolution for platform personas (<1ms latency)
-        if clean_email in DEMO_PERSONAS:
-            return make_persona_user(clean_email, DEMO_PERSONAS[clean_email])
+        # Query authoritative database for user with transient retry
+        conditions = [User.email == clean_email]
+        if parsed_uuid:
+            conditions.append(User.auth_user_id == parsed_uuid)
+            conditions.append(User.id == parsed_uuid)
 
-        # 2. Query authoritative database for dynamic / custom users
-        try:
-            conditions = [User.email == clean_email]
-            if parsed_uuid:
-                conditions.append(User.auth_user_id == parsed_uuid)
-                conditions.append(User.id == parsed_uuid)
-
-            stmt = select(User).where(or_(*conditions))
-            result = await db.execute(stmt)
-            user: Optional[User] = result.scalars().first()
-
-            if user:
-                if not user.is_active:
-                    logger.warning(f"Deactivated user attempted access: {user.email}")
+        user: Optional[User] = None
+        for attempt in range(3):
+            try:
+                stmt = select(User).where(or_(*conditions))
+                result = await db.execute(stmt)
+                user = result.scalars().first()
+                break
+            except HTTPException:
+                raise
+            except Exception as exc:
+                logger.warning(f"Database query attempt {attempt + 1} in resolve_application_user: {exc}")
+                if attempt < 2:
+                    await asyncio.sleep(0.3)
+                else:
+                    logger.error(f"Exhausted DB retries in resolve_application_user: {exc}")
                     raise HTTPException(
-                        status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Your account has been deactivated. Please contact your administrator."
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Database connection temporarily interrupted. Please retry."
                     )
 
-                if parsed_uuid and user.auth_user_id is None:
-                    user.auth_user_id = parsed_uuid
-                    try:
-                        await db.commit()
-                        await db.refresh(user)
-                        logger.info(f"Bound auth_user_id {parsed_uuid} to public.users record for {user.email}")
-                    except Exception as e:
-                        await db.rollback()
-                        logger.error(f"Error binding auth_user_id to user {user.id}: {e}")
+        if user:
+            if not user.is_active:
+                logger.warning(f"Deactivated user attempted access: {user.email}")
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your account has been deactivated. Please contact your administrator."
+                )
 
-                return user
-        except HTTPException:
-            raise
-        except Exception as exc:
-            logger.warning(f"Database query error in resolve_application_user ({exc})")
+            if parsed_uuid and user.auth_user_id is None:
+                user.auth_user_id = parsed_uuid
+                try:
+                    await db.commit()
+                    await db.refresh(user)
+                    logger.info(f"Bound auth_user_id {parsed_uuid} to public.users record for {user.email}")
+                except Exception as e:
+                    await db.rollback()
+                    logger.error(f"Error binding auth_user_id to user {user.id}: {e}")
+
+            return user
+
+        # Auto-provision from authentic Supabase Auth record if valid
+        if parsed_uuid and settings.SUPABASE_SERVICE_ROLE_KEY:
+            try:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    resp = await client.get(
+                        f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/admin/users/{auth_user_id}",
+                        headers={
+                            "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+                            "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+                        }
+                    )
+                    if resp.status_code == 200:
+                        meta = resp.json().get("user_metadata", {})
+                        new_user = User(
+                            id=parsed_uuid,
+                            auth_user_id=parsed_uuid,
+                            email=clean_email,
+                            full_name=meta.get("full_name") or clean_email.split("@")[0],
+                            role=meta.get("role") or "PUBLIC_USER",
+                            department=meta.get("department") or "Municipal Directorate",
+                            is_active=True
+                        )
+                        db.add(new_user)
+                        try:
+                            await db.commit()
+                            await db.refresh(new_user)
+                            logger.info(f"Auto-provisioned profile in public.users for authentic Supabase user: {clean_email}")
+                            return new_user
+                        except IntegrityError:
+                            await db.rollback()
+                            stmt = select(User).where(or_(*conditions))
+                            res = await db.execute(stmt)
+                            existing_user = res.scalars().first()
+                            if existing_user:
+                                return existing_user
+            except HTTPException:
+                raise
+            except Exception as e:
+                logger.error(f"Could not auto-provision public.users record: {e}")
 
         logger.warning(f"User not authorized in public.users: {clean_email} ({auth_user_id})")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your account is authenticated, but is not yet authorized for BhuSetu 3D."
         )
+
+    @staticmethod
+    async def list_all_evaluators(db: AsyncSession) -> List[Dict[str, Any]]:
+        """Retrieves all registered evaluators from public.users table with transient retry."""
+        users = []
+        for attempt in range(3):
+            try:
+                stmt = select(User).order_by(User.created_at.asc())
+                result = await db.execute(stmt)
+                users = result.scalars().all()
+                break
+            except Exception as exc:
+                logger.warning(f"Database query attempt {attempt + 1} in list_all_evaluators: {exc}")
+                if attempt < 2:
+                    await asyncio.sleep(0.3)
+                else:
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Database connection temporarily interrupted. Please retry."
+                    )
+
+        evaluators = []
+        for u in users:
+            config = ROLE_CONFIGS.get(u.role, {
+                "badge": "bg-[#3B2D54]/30 text-[#C084FC] border-[#7E22CE]/40",
+                "clearance": "Custom Clearance",
+                "capabilities": f"Institutional access for {u.department or 'Municipal Governance'}.",
+            })
+            evaluators.append({
+                "id": str(u.id),
+                "name": u.full_name,
+                "email": u.email,
+                "role": u.role,
+                "department": u.department or "Municipal Governance",
+                "clearance": config["clearance"],
+                "status": "Active Institutional" if u.is_active else "Deactivated",
+                "badgeColor": config["badge"],
+                "capabilities": config["capabilities"],
+            })
+        return evaluators
+
+    @staticmethod
+    async def create_evaluator(
+        db: AsyncSession,
+        name: str,
+        email: str,
+        role: str,
+        department: str,
+        clearance: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Provisions a new evaluator in Supabase Auth and persists the institutional profile in public.users."""
+        clean_email = email.lower().strip()
+        clean_name = name.strip()
+        clean_role = role.strip()
+        clean_dept = department.strip()
+
+        # Check existing in public.users
+        stmt = select(User).where(User.email == clean_email)
+        result = await db.execute(stmt)
+        if result.scalars().first():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"An evaluator account with email '{clean_email}' already exists."
+            )
+
+        auth_user_uuid: Optional[uuid.UUID] = None
+        # Provision in Supabase Auth via admin API
+        if settings.SUPABASE_SERVICE_ROLE_KEY and settings.SUPABASE_URL:
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    resp = await client.post(
+                        f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/admin/users",
+                        headers={
+                            "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+                            "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+                            "Content-Type": "application/json",
+                        },
+                        json={
+                            "email": clean_email,
+                            "email_confirm": True,
+                            "user_metadata": {
+                                "full_name": clean_name,
+                                "role": clean_role,
+                                "department": clean_dept,
+                            }
+                        }
+                    )
+                    if resp.status_code in (200, 201):
+                        auth_user_uuid = uuid.UUID(resp.json().get("id"))
+                    elif resp.status_code == 422:
+                        # User already exists in auth.users, fetch their UUID
+                        list_resp = await client.get(
+                            f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/admin/users",
+                            headers={
+                                "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+                                "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+                            }
+                        )
+                        if list_resp.status_code == 200:
+                            for au in list_resp.json().get("users", []):
+                                if au.get("email", "").lower() == clean_email:
+                                    auth_user_uuid = uuid.UUID(au["id"])
+                                    break
+            except Exception as e:
+                logger.error(f"Error provisioning user in Supabase Auth: {e}")
+
+        new_user = User(
+            id=auth_user_uuid or uuid.uuid4(),
+            auth_user_id=auth_user_uuid,
+            email=clean_email,
+            full_name=clean_name,
+            role=clean_role,
+            department=clean_dept,
+            is_active=True
+        )
+        db.add(new_user)
+        await db.commit()
+        await db.refresh(new_user)
+        logger.info(f"Persisted evaluator profile in public.users: {new_user.email} ({new_user.id})")
+
+        config = ROLE_CONFIGS.get(clean_role, {
+            "badge": "bg-[#3B2D54]/30 text-[#C084FC] border-[#7E22CE]/40",
+            "clearance": clearance or "Custom Clearance",
+            "capabilities": f"Institutional access for {clean_dept}.",
+        })
+
+        return {
+            "id": str(new_user.id),
+            "name": new_user.full_name,
+            "email": new_user.email,
+            "role": new_user.role,
+            "department": new_user.department or clean_dept,
+            "clearance": config["clearance"],
+            "status": "Active Institutional",
+            "badgeColor": config["badge"],
+            "capabilities": config["capabilities"],
+        }
 
     @staticmethod
     def map_user_to_response(user: User) -> AuthenticatedUserResponse:

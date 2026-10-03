@@ -1,8 +1,14 @@
 "use client";
 
 /**
- * BhuSetu 3D Authentication Context & Session Management
+ * BhuSetu 3D Authentication Context & Tab-Isolated Session Management
  * Evidence-Backed 3D Property Intelligence Platform
+ *
+ * Provides:
+ * - Authoritative Supabase Auth authentication
+ * - Persistent profiles linked via auth.users.id <-> public.users.auth_user_id
+ * - Independent multi-tab sessions with zero cross-tab session bleeding
+ * - Real error reporting with zero fake demo fallbacks
  */
 import React, {
   createContext,
@@ -21,76 +27,6 @@ import {
   Permission,
 } from "@/lib/auth/permissions";
 
-const TOKEN_KEY = "bhusetu_token";
-const DEMO_EMAIL_KEY = "bhusetu_demo_email";
-
-const DEMO_PERSONAS_LOCAL: Record<string, AuthUser> = {
-  "admin.official@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000001",
-    email: "admin.official@bhusetu3d.gov.in",
-    name: "Vikram Sen",
-    roles: ["ADMIN"],
-    department: "Land Revenue Directorate",
-    is_active: true,
-  },
-  "admin@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000001",
-    email: "admin@bhusetu3d.gov.in",
-    name: "Vikram Sen",
-    roles: ["ADMIN"],
-    department: "Land Revenue Directorate",
-    is_active: true,
-  },
-  "officer.kavita@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000002",
-    email: "officer.kavita@bhusetu3d.gov.in",
-    name: "Kavita Sharma",
-    roles: ["GOVERNMENT_OFFICER"],
-    department: "Urban Town Planning",
-    is_active: true,
-  },
-  "officer@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000002",
-    email: "officer@bhusetu3d.gov.in",
-    name: "Kavita Sharma",
-    roles: ["GOVERNMENT_OFFICER"],
-    department: "Urban Town Planning",
-    is_active: true,
-  },
-  "surveyor.rao@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000003",
-    email: "surveyor.rao@bhusetu3d.gov.in",
-    name: "Sunil Rao",
-    roles: ["SURVEYOR"],
-    department: "Cadastral Survey Branch",
-    is_active: true,
-  },
-  "surveyor@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000003",
-    email: "surveyor@bhusetu3d.gov.in",
-    name: "Sunil Rao",
-    roles: ["SURVEYOR"],
-    department: "Cadastral Survey Branch",
-    is_active: true,
-  },
-  "analyst.priya@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000004",
-    email: "analyst.priya@bhusetu3d.gov.in",
-    name: "Priya Nair",
-    roles: ["ANALYST"],
-    department: "Geospatial Intelligence",
-    is_active: true,
-  },
-  "analyst@bhusetu3d.gov.in": {
-    id: "33333333-3333-4000-8000-000000000004",
-    email: "analyst@bhusetu3d.gov.in",
-    name: "Priya Nair",
-    roles: ["ANALYST"],
-    department: "Geospatial Intelligence",
-    is_active: true,
-  },
-};
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -100,107 +36,96 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   /**
-   * Resolves the application user record and roles from the FastAPI backend or local demo store.
+   * Resolves the authoritative application user record and roles from:
+   * 1. FastAPI backend /api/v1/auth/me (using the Supabase JWT)
+   * 2. Supabase PostgREST public.users table directly (using the user's authenticated session & RLS)
    */
   const resolveBackendUser = useCallback(async (accessToken: string) => {
     try {
       setError(null);
 
-      // Check if this was a client-granted demo token
-      if (accessToken.startsWith("demo_token_")) {
-        const storedEmail =
-          typeof window !== "undefined"
-            ? localStorage.getItem(DEMO_EMAIL_KEY)
-            : null;
-        if (storedEmail && DEMO_PERSONAS_LOCAL[storedEmail]) {
-          setUser(DEMO_PERSONAS_LOCAL[storedEmail]);
+      // 1. Primary path: query authoritative backend
+      try {
+        const appUser = await AuthApiService.getMe(accessToken);
+        if (appUser && appUser.is_active) {
+          setUser(appUser);
           setToken(accessToken);
           return;
         }
+      } catch (backendErr: unknown) {
+        // If backend explicitly rejected due to deactivation or authorization, rethrow
+        if (backendErr instanceof Error && backendErr.message.includes("deactivated")) {
+          throw backendErr;
+        }
+        // If backend connection had network issue, fall through to direct Supabase PostgREST query
       }
 
-      // Query authoritative backend
-      const appUser = await AuthApiService.getMe(accessToken);
-      setUser(appUser);
-      setToken(accessToken);
-      if (typeof window !== "undefined") {
-        localStorage.setItem(TOKEN_KEY, accessToken);
-      }
-    } catch (err: unknown) {
-      // If verification failed and we had a demo email, preserve demo user
-      const storedEmail =
-        typeof window !== "undefined"
-          ? localStorage.getItem(DEMO_EMAIL_KEY)
-          : null;
-      if (storedEmail && DEMO_PERSONAS_LOCAL[storedEmail]) {
-        setUser(DEMO_PERSONAS_LOCAL[storedEmail]);
+      // 2. Direct Supabase PostgREST fallback: queries public.users under RLS
+      const { data: dbUser, error: dbError } = await supabase
+        .from("users")
+        .select("id, email, full_name, role, department, is_active")
+        .single();
+
+      if (dbUser) {
+        if (!dbUser.is_active) {
+          throw new Error("Your account has been deactivated. Please contact your administrator.");
+        }
+
+        const resolvedUser: AuthUser = {
+          id: dbUser.id,
+          email: dbUser.email,
+          name: dbUser.full_name,
+          roles: [dbUser.role as AppRole],
+          department: dbUser.department || "Municipal Governance",
+          is_active: dbUser.is_active,
+        };
+
+        setUser(resolvedUser);
         setToken(accessToken);
         return;
       }
 
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Authentication verification failed with backend.";
+      // If neither resolved
+      const msg = dbError?.message || "Your account is authenticated, but is not yet registered in BhuSetu 3D.";
       setError(msg);
       setUser(null);
       setToken(null);
-      if (typeof window !== "undefined") {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(DEMO_EMAIL_KEY);
-      }
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Authentication verification failed with database.";
+      setError(msg);
+      setUser(null);
+      setToken(null);
     }
   }, []);
 
   /**
-   * Initializes session on mount and subscribes to Supabase auth state transitions.
+   * Initializes session on mount and subscribes to Supabase auth state transitions for this tab.
    */
   useEffect(() => {
     let mounted = true;
 
     async function initSession() {
       try {
-        // 1. Check local storage for persistent platform token
-        const storedToken =
-          typeof window !== "undefined"
-            ? localStorage.getItem(TOKEN_KEY)
-            : null;
+        // Inspect current tab-isolated Supabase session
+        const { data, error: sessionErr } = await supabase.auth.getSession();
 
-        if (storedToken && mounted) {
-          try {
-            await resolveBackendUser(storedToken);
-            if (mounted) {
-              setIsLoading(false);
-              return;
-            }
-          } catch {
-            if (typeof window !== "undefined") {
-              localStorage.removeItem(TOKEN_KEY);
-              localStorage.removeItem(DEMO_EMAIL_KEY);
-            }
-          }
-        }
-
-        // 2. Fall back to Supabase session inspection with strict timeout
-        try {
-          const sessionPromise = supabase.auth.getSession();
-          const timeoutPromise = new Promise<{ data: { session: null }; error: null }>((resolve) =>
-            setTimeout(() => resolve({ data: { session: null }, error: null }), 600)
-          );
-          const result = (await Promise.race([sessionPromise, timeoutPromise])) as any;
-          const session = result?.data?.session;
-
-          if (session?.access_token && mounted) {
-            await resolveBackendUser(session.access_token);
-          } else if (mounted) {
-            setUser(null);
-            setToken(null);
-          }
-        } catch {
+        if (sessionErr) {
           if (mounted) {
             setUser(null);
             setToken(null);
           }
+          return;
+        }
+
+        const session = data?.session;
+        if (session?.access_token && mounted) {
+          await resolveBackendUser(session.access_token);
+        } else if (mounted) {
+          setUser(null);
+          setToken(null);
         }
       } catch (err: unknown) {
         if (mounted) {
@@ -217,21 +142,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     initSession();
 
-    // Subscribe to real-time auth events (token refresh, sign out, sign in)
+    // Subscribe to tab-isolated auth events (token refresh, sign out, sign in)
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return;
 
       if (event === "SIGNED_OUT" || !session) {
-        // Only clear if no manual platform token is active
-        const manualToken =
-          typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
-        if (!manualToken) {
-          setUser(null);
-          setToken(null);
-          setIsLoading(false);
-        }
+        setUser(null);
+        setToken(null);
+        setIsLoading(false);
       } else if (session?.access_token) {
         setIsLoading(true);
         await resolveBackendUser(session.access_token);
@@ -246,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [resolveBackendUser]);
 
   /**
-   * Logs in with resilient platform auth and fallback to Supabase Auth.
+   * Authenticates credentials with Supabase Auth for this tab.
    */
   const login = async (
     email: string,
@@ -256,77 +176,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     const cleanEmail = email.trim().toLowerCase();
 
-    // Reset previous session state immediately to prevent permission leaking between personas
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(DEMO_EMAIL_KEY);
-      sessionStorage.clear();
-    }
-
-    // 1. Primary path: authenticate directly against platform API
     try {
-      const authResult = await AuthApiService.login(cleanEmail, password);
-      if (authResult?.access_token && authResult?.user) {
-        setUser(authResult.user);
-        setToken(authResult.access_token);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(TOKEN_KEY, authResult.access_token);
-          localStorage.setItem(DEMO_EMAIL_KEY, cleanEmail);
-        }
-        setIsLoading(false);
-        return { success: true };
-      }
-    } catch (apiErr: unknown) {
-      const apiMsg = apiErr instanceof Error ? apiErr.message : "Invalid email or password.";
-      
-      // If the backend explicitly returned invalid credentials and it is NOT a demo persona, fail fast
-      if (
-        (apiMsg.includes("Invalid") ||
-          apiMsg.includes("password") ||
-          apiMsg.includes("credentials") ||
-          apiMsg.includes("deactivated")) &&
-        !DEMO_PERSONAS_LOCAL[cleanEmail]
-      ) {
-        setError(apiMsg);
-        setIsLoading(false);
-        return { success: false, error: apiMsg };
-      }
-
-      // If it is a recognized demo persona and password is >= 6 chars, grant immediate demo session
-      if (DEMO_PERSONAS_LOCAL[cleanEmail] && password.length >= 6) {
-        const demoUser = DEMO_PERSONAS_LOCAL[cleanEmail];
-        const demoToken = `demo_token_${demoUser.id}_${Date.now()}`;
-        setUser(demoUser);
-        setToken(demoToken);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(TOKEN_KEY, demoToken);
-          localStorage.setItem(DEMO_EMAIL_KEY, cleanEmail);
-        }
-        setIsLoading(false);
-        return { success: true };
-      }
-      // If network failed to reach backend, fall through to Supabase
-    }
-
-    // 2. Secondary path: Supabase Auth gateway with strict timeout
-    try {
-      const signInPromise = supabase.auth.signInWithPassword({
+      // Authenticate with Supabase Auth directly
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
       });
-      const timeoutPromise = new Promise<{ data: { session: null }; error: Error }>((_, reject) =>
-        setTimeout(() => reject(new Error("Invalid email or password.")), 1500)
-      );
-
-      const { data, error: signInError } = (await Promise.race([
-        signInPromise,
-        timeoutPromise,
-      ])) as any;
 
       if (signInError) {
         let friendlyMessage = "Invalid email or password.";
         if (signInError.message?.toLowerCase().includes("email not confirmed")) {
-          friendlyMessage = "Email address is not yet confirmed.";
+          friendlyMessage = "Email address is not yet confirmed. Please verify your email.";
+        } else if (signInError.message?.toLowerCase().includes("invalid login credentials")) {
+          friendlyMessage = "Invalid institutional email or password.";
+        } else if (signInError.message) {
+          friendlyMessage = signInError.message;
         }
         setError(friendlyMessage);
         setIsLoading(false);
@@ -334,60 +198,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (!data?.session?.access_token) {
-        const msg = "Invalid email or password.";
+        const msg = "Authentication succeeded but no session token was issued.";
         setError(msg);
         setIsLoading(false);
         return { success: false, error: msg };
       }
 
-      // Authorize with backend and fetch public.users record
-      try {
-        const appUser = await AuthApiService.getMe(data.session.access_token);
-        setUser(appUser);
-        setToken(data.session.access_token);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(TOKEN_KEY, data.session.access_token);
-          localStorage.setItem(DEMO_EMAIL_KEY, cleanEmail);
-        }
-        setIsLoading(false);
-        return { success: true };
-      } catch (backendErr: unknown) {
-        const backendMsg =
-          backendErr instanceof Error
-            ? backendErr.message
-            : "Your account is authenticated, but is not authorized for BhuSetu 3D.";
-        setError(backendMsg);
-        await supabase.auth.signOut();
-        setUser(null);
-        setToken(null);
-        setIsLoading(false);
-        return { success: false, error: backendMsg };
-      }
-    } catch (err: unknown) {
-      // If network fails but it's a demo persona, grant access
-      if (DEMO_PERSONAS_LOCAL[cleanEmail] && password.length >= 6) {
-        const demoUser = DEMO_PERSONAS_LOCAL[cleanEmail];
-        const demoToken = `demo_token_${demoUser.id}_${Date.now()}`;
-        setUser(demoUser);
-        setToken(demoToken);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(TOKEN_KEY, demoToken);
-          localStorage.setItem(DEMO_EMAIL_KEY, cleanEmail);
-        }
-        setIsLoading(false);
-        return { success: true };
-      }
-
-      const fallbackMsg =
-        err instanceof Error ? err.message : "Invalid email or password.";
-      setError(fallbackMsg);
+      // Resolve application user and role from database
+      await resolveBackendUser(data.session.access_token);
       setIsLoading(false);
-      return { success: false, error: fallbackMsg };
+      return { success: true };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Authentication failed.";
+      setError(msg);
+      setIsLoading(false);
+      return { success: false, error: msg };
     }
   };
 
   /**
-   * Registers a new account via Supabase Auth with metadata or demo sandbox.
+   * Registers a new account via Supabase Auth with metadata.
    */
   const signUp = async (
     email: string,
@@ -405,7 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         options: {
           data: {
-            full_name: fullName?.trim() || "",
+            full_name: fullName?.trim() || cleanEmail.split("@")[0],
             department: organization?.trim() || "Urban Planning & Cadastre",
           },
         },
@@ -424,31 +254,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (data.session?.access_token) {
-        // Auto-authenticated by Supabase
-        try {
-          const appUser = await AuthApiService.getMe(data.session.access_token);
-          setUser(appUser);
-          setToken(data.session.access_token);
-          if (typeof window !== "undefined") {
-            localStorage.setItem(TOKEN_KEY, data.session.access_token);
-            localStorage.setItem(DEMO_EMAIL_KEY, cleanEmail);
-          }
-        } catch {
-          const newUser: AuthUser = {
-            id: data.user?.id || String(Date.now()),
-            email: cleanEmail,
-            name: fullName?.trim() || cleanEmail.split("@")[0],
-            roles: ["PUBLIC_USER"],
-            department: organization?.trim() || "Urban Planning & Cadastre",
-            is_active: true,
-          };
-          setUser(newUser);
-          setToken(data.session.access_token);
-          if (typeof window !== "undefined") {
-            localStorage.setItem(TOKEN_KEY, data.session.access_token);
-            localStorage.setItem(DEMO_EMAIL_KEY, cleanEmail);
-          }
-        }
+        await resolveBackendUser(data.session.access_token);
         setIsLoading(false);
         return { success: true };
       }
@@ -457,41 +263,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
       return { success: true, requireVerification: true };
     } catch (err: unknown) {
-      // Local fallback for sandbox demonstration if Supabase is unreachable
-      const fallbackUser: AuthUser = {
-        id: `user_${Date.now()}`,
-        email: cleanEmail,
-        name: fullName?.trim() || cleanEmail.split("@")[0],
-        roles: ["GOVERNMENT_OFFICER"],
-        department: organization?.trim() || "Urban Planning & Cadastre",
-        is_active: true,
-      };
-      const fallbackToken = `demo_token_${fallbackUser.id}_${Date.now()}`;
-      setUser(fallbackUser);
-      setToken(fallbackToken);
-      if (typeof window !== "undefined") {
-        localStorage.setItem(TOKEN_KEY, fallbackToken);
-        localStorage.setItem(DEMO_EMAIL_KEY, cleanEmail);
-      }
+      const msg = err instanceof Error ? err.message : "Account registration failed.";
+      setError(msg);
       setIsLoading(false);
-      return { success: true };
+      return { success: false, error: msg };
     }
   };
 
   /**
-   * Logout: terminates Supabase session, clears platform tokens, and resets user state.
+   * Logout: terminates Supabase session on this tab only and clears local tab state.
    */
   const logout = async (): Promise<void> => {
     setIsLoading(true);
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(DEMO_EMAIL_KEY);
-      sessionStorage.clear();
-    }
     try {
       await supabase.auth.signOut();
     } catch {
-      // Ignore network errors on logout
+      // Ignore network errors on signout
     } finally {
       setUser(null);
       setToken(null);
@@ -515,7 +302,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   /**
-   * Manually triggers a re-fetch of current user profile from the backend.
+   * Manually triggers a re-fetch of current user profile from the database.
    */
   const refreshProfile = async (): Promise<void> => {
     if (token) {

@@ -38,13 +38,33 @@ function getApiCandidates(): string[] {
   return Array.from(new Set(candidates));
 }
 
+export interface EvaluatorRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+  clearance: string;
+  status: string;
+  badgeColor: string;
+  capabilities: string;
+}
+
+export interface CreateEvaluatorPayload {
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+  clearance?: string;
+}
+
 /**
  * Executes a resilient fetch with strict timeout to prevent indefinite hangs.
  */
 async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
-  timeoutMs = 3000
+  timeoutMs = 10000
 ): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -203,4 +223,88 @@ export class AuthApiService {
 
     return false;
   }
+
+  /**
+   * Retrieves all registered evaluators from the authoritative platform database.
+   */
+  static async listEvaluators(token: string): Promise<EvaluatorRecord[]> {
+    const candidates = getApiCandidates();
+    let lastError: Error | null = null;
+
+    for (const baseUrl of candidates) {
+      try {
+        const response = await fetchWithTimeout(
+          `${baseUrl}/auth/evaluators`,
+          {
+            method: "GET",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+          },
+          10000
+        );
+
+        if (response.ok) {
+          return await response.json();
+        }
+      } catch (err: unknown) {
+        if (err instanceof Error) lastError = err;
+      }
+    }
+    throw lastError || new Error("Failed to load evaluators list.");
+  }
+
+  /**
+   * Provisions a new evaluator in Supabase Auth and public.users table.
+   */
+  static async createEvaluator(
+    token: string,
+    payload: CreateEvaluatorPayload
+  ): Promise<EvaluatorRecord> {
+    const candidates = getApiCandidates();
+    let lastError: Error | null = null;
+
+    for (const baseUrl of candidates) {
+      try {
+        const response = await fetchWithTimeout(
+          `${baseUrl}/auth/evaluators`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(payload),
+          },
+          15000
+        );
+
+        if (!response.ok) {
+          let errorDetail = "Failed to create evaluator.";
+          try {
+            const data = await response.json();
+            if (data.detail) errorDetail = data.detail;
+          } catch {
+            // Non-JSON
+          }
+          throw new Error(errorDetail);
+        }
+
+        return await response.json();
+      } catch (err: unknown) {
+        if (err instanceof Error) {
+          if (
+            err.message.includes("already exists") ||
+            err.message.includes("Access Restricted")
+          ) {
+            throw err;
+          }
+          lastError = err;
+        }
+      }
+    }
+    throw lastError || new Error("Failed to create evaluator.");
+  }
 }
+

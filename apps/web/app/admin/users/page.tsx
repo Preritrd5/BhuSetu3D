@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -17,6 +17,8 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { AuthApiService } from "@/services/api/auth";
+import { supabase } from "@/lib/supabase/client";
 
 interface UserPersona {
   id: string;
@@ -126,9 +128,11 @@ const EMPTY_FORM: AddUserForm = {
 function AddUserModal({
   onClose,
   onAdd,
+  token,
 }: {
   onClose: () => void;
   onAdd: (persona: UserPersona) => void;
+  token: string | null;
 }) {
   const [form, setForm] = useState<AddUserForm>(EMPTY_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -156,11 +160,6 @@ function AddUserModal({
     setFormError(null);
 
     try {
-      // Attempt to create user via backend API
-      // In production this would be: POST /api/v1/auth/register or /api/v1/users
-      // For now we optimistically add locally and show success
-      await new Promise((r) => setTimeout(r, 600)); // simulate API call
-
       const isCustom = form.role === "CUSTOM";
       const finalRole = isCustom
         ? form.customRole.trim()
@@ -174,22 +173,36 @@ function AddUserModal({
           }
         : ROLE_CONFIG[form.role] || ROLE_CONFIG.GOVERNMENT_OFFICER;
 
-      const newPersona: UserPersona = {
-        id: `user_${Date.now()}`,
-        name: form.name.trim(),
-        email: form.email.trim().toLowerCase(),
-        role: finalRole,
-        department: form.department.trim(),
-        clearance: roleConfig.clearance,
-        status: "Active Institutional",
-        badgeColor: roleConfig.badge,
-        capabilities: roleConfig.capabilities,
-      };
-
-      onAdd(newPersona);
+      if (token) {
+        const created = await AuthApiService.createEvaluator(token, {
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          role: finalRole,
+          department: form.department.trim(),
+          clearance: roleConfig.clearance,
+        });
+        onAdd(created);
+      } else {
+        const newPersona: UserPersona = {
+          id: `user_${Date.now()}`,
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          role: finalRole,
+          department: form.department.trim(),
+          clearance: roleConfig.clearance,
+          status: "Active Institutional",
+          badgeColor: roleConfig.badge,
+          capabilities: roleConfig.capabilities,
+        };
+        onAdd(newPersona);
+      }
       onClose();
-    } catch {
-      setFormError("Failed to create user. Please try again.");
+    } catch (apiErr: unknown) {
+      if (apiErr instanceof Error) {
+        setFormError(apiErr.message || "Failed to create evaluator. Please try again.");
+      } else {
+        setFormError("Failed to create evaluator. Please try again.");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -392,12 +405,62 @@ function AddUserModal({
 }
 
 export default function AdminUsersPage() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const isAdmin = user?.roles?.includes("ADMIN") ?? false;
 
   const [searchTerm, setSearchTerm] = useState("");
   const [personas, setPersonas] = useState<UserPersona[]>(INITIAL_PERSONAS);
+  const [isLoadingList, setIsLoadingList] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+
+  const fetchEvaluators = useCallback(async () => {
+    if (!token) return;
+    setIsLoadingList(true);
+    try {
+      const list = await AuthApiService.listEvaluators(token);
+      if (list && list.length > 0) {
+        setPersonas(list);
+      }
+    } catch (err) {
+      console.warn("FastAPI evaluators load failed, trying direct Supabase query under RLS:", err);
+      try {
+        const { data, error } = await supabase
+          .from("users")
+          .select("id, email, full_name, role, department, is_active");
+        if (!error && data && data.length > 0) {
+          const mapped: UserPersona[] = data.map((u: any) => {
+            const roleCfg = ROLE_CONFIG[u.role] || {
+              badge: "bg-[#176C68]/20 text-[#2EB8B0] border-[#176C68]/40",
+              clearance: "Level 2 (Institutional)",
+              capabilities: "Institutional access.",
+            };
+            return {
+              id: u.id,
+              name: u.full_name || u.email,
+              email: u.email,
+              role: u.role,
+              department: u.department || "Institutional Directorate",
+              clearance: roleCfg.clearance,
+              status: u.is_active ? "Active Institutional" : "Suspended",
+              badgeColor: roleCfg.badge,
+              capabilities: roleCfg.capabilities,
+            };
+          });
+          setPersonas(mapped);
+        }
+      } catch (sbErr) {
+        console.warn("Supabase direct query failed:", sbErr);
+      }
+    } finally {
+      setIsLoadingList(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (token) {
+      fetchEvaluators();
+    }
+  }, [token, fetchEvaluators]);
 
   const filteredPersonas = personas.filter(
     (p) =>
@@ -408,7 +471,13 @@ export default function AdminUsersPage() {
   );
 
   const handleAddUser = (newPersona: UserPersona) => {
-    setPersonas((prev) => [...prev, newPersona]);
+    setPersonas((prev) => {
+      const exists = prev.some((p) => p.email.toLowerCase() === newPersona.email.toLowerCase());
+      if (exists) {
+        return prev.map((p) => p.email.toLowerCase() === newPersona.email.toLowerCase() ? newPersona : p);
+      }
+      return [...prev, newPersona];
+    });
   };
 
   return (
@@ -557,6 +626,7 @@ export default function AdminUsersPage() {
       {/* Add User Modal */}
       {showAddModal && (
         <AddUserModal
+          token={token}
           onClose={() => setShowAddModal(false)}
           onAdd={handleAddUser}
         />

@@ -3,7 +3,7 @@ BhuSetu 3D Authentication & Authorization Endpoints
 Identity verification, profile retrieval, and role authorization.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
-from typing import Dict, Any
+from typing import Dict, Any, List, Optional
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -115,3 +115,60 @@ async def verify_user_role(
         "user_role": current_user.role,
         "tested_role": role_name.upper()
     }
+
+
+class EvaluatorCreateRequest(BaseModel):
+    name: str
+    email: str
+    role: str
+    department: str
+    clearance: Optional[str] = None
+
+
+class EvaluatorResponse(BaseModel):
+    id: str
+    name: str
+    email: str
+    role: str
+    department: str
+    clearance: str
+    status: str
+    badgeColor: str
+    capabilities: str
+
+
+@router.get(
+    "/evaluators",
+    response_model=List[EvaluatorResponse],
+    summary="List persistent platform evaluators",
+    description="Returns all registered evaluators from public.users."
+)
+async def list_evaluators(
+    current_user: User = Depends(require_role("ADMIN")),
+    db: AsyncSession = Depends(get_db)
+) -> List[EvaluatorResponse]:
+    """Retrieves all platform evaluators from public.users table."""
+    return await AuthService.list_all_evaluators(db)
+
+
+@router.post(
+    "/evaluators",
+    response_model=EvaluatorResponse,
+    summary="Provision a new persistent evaluator account",
+    description="Provisions a user in Supabase Auth and persists the institutional profile in public.users."
+)
+async def create_evaluator(
+    payload: EvaluatorCreateRequest,
+    current_user: User = Depends(require_role("ADMIN")),
+    db: AsyncSession = Depends(get_db)
+) -> EvaluatorResponse:
+    """Creates a new evaluator in Supabase Auth and public.users."""
+    return await AuthService.create_evaluator(
+        db=db,
+        name=payload.name,
+        email=payload.email,
+        role=payload.role,
+        department=payload.department,
+        clearance=payload.clearance
+    )
+

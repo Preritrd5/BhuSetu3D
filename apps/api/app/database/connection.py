@@ -23,25 +23,26 @@ def normalize_async_database_url(url: str) -> str:
 ASYNC_DATABASE_URL = normalize_async_database_url(settings.DATABASE_URL)
 
 from sqlalchemy.pool import NullPool
-import ssl
+import asyncpg
 
-# Create SSL context compatible with Supabase pooler proxy
-ssl_context = ssl.create_default_context()
-ssl_context.check_hostname = False
-ssl_context.verify_mode = ssl.CERT_NONE
+raw_url = normalize_async_database_url(settings.DATABASE_URL).replace("postgresql+asyncpg://", "postgresql://")
+
+async def asyncpg_connector():
+    return await asyncpg.connect(
+        raw_url,
+        ssl="require",
+        statement_cache_size=0,
+        command_timeout=30,
+        timeout=30
+    )
 
 # Create the async engine with NullPool for cloud Supabase PgBouncer pooler
 engine = create_async_engine(
-    ASYNC_DATABASE_URL,
+    "postgresql+asyncpg://",
+    async_creator=asyncpg_connector,
     echo=False,
     future=True,
     poolclass=NullPool,
-    connect_args={
-        "timeout": 30,
-        "command_timeout": 30,
-        "statement_cache_size": 0,
-        "ssl": ssl_context,
-    }
 )
 
 AsyncSessionLocal = async_sessionmaker(
