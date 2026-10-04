@@ -20,6 +20,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { UserProfileMenu } from "@/components/layout/UserProfileMenu";
 import { SpatialHierarchyTreeResponse } from "@/types/property";
 
 interface WorkspaceTopBarProps {
@@ -52,11 +53,10 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
   },
 }) => {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [selectedSearchIdx, setSelectedSearchIdx] = useState<number>(-1);
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   const dynamicSearchItems = React.useMemo(() => {
     const items: Array<{
@@ -391,75 +391,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         </Link>
 
         {/* User profile */}
-        <div className="relative">
-          <button
-            onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-            className="flex items-center gap-2 px-2.5 py-1.5 rounded-[6px]
-                       bg-[#141816] border border-[rgba(244,240,232,0.10)]
-                       hover:border-[rgba(244,240,232,0.22)] text-[12px] font-mono text-[#D9D2C5]
-                       transition-colors cursor-pointer"
-            aria-label="User account and profile menu"
-          >
-            <div className="w-6 h-6 rounded-[4px] bg-[#1A201D] border border-[rgba(244,240,232,0.12)] flex items-center justify-center text-[11px] text-[#C47B50] font-bold">
-              {user?.email?.charAt(0).toUpperCase() || "O"}
-            </div>
-            <span className="hidden lg:inline font-medium text-[#D9D2C5] max-w-[100px] truncate">
-              {user?.name || user?.email?.split("@")[0] || "Officer"}
-            </span>
-            <span className="hidden sm:inline text-[10px] px-1.5 py-0.5 rounded bg-[#1A201D] text-[#5A6B62] border border-[rgba(244,240,232,0.08)] font-semibold">
-              {user?.roles?.[0] || "ADMIN"}
-            </span>
-            <ChevronDown className="w-3.5 h-3.5 text-[#5A6B62]" />
-          </button>
-
-          {isUserMenuOpen && (
-            <div className="absolute right-0 top-full mt-1.5 w-60 bg-[#141816] border border-[rgba(244,240,232,0.12)] rounded-[8px] shadow-2xl py-1 z-50 text-xs font-mono">
-              <div className="px-3 py-2 border-b border-[rgba(244,240,232,0.08)]">
-                <div className="font-semibold text-[#F4F0E8] truncate text-[13px]">
-                  {user?.name || "Official User"}
-                </div>
-                <div className="text-[11px] text-[#5A6B62] truncate mt-0.5">
-                  {user?.email || "admin.official@bhusetu.gov.in"}
-                </div>
-                <div className="text-[11px] text-[#2EB8B0] mt-1 uppercase font-semibold">
-                  Role: {user?.roles?.join(", ") || "ADMINISTRATOR"}
-                </div>
-              </div>
-              <div className="py-1">
-                <Link
-                  href="/overview"
-                  className="w-full px-3 py-2 flex items-center gap-2 text-[#D9D2C5] hover:bg-[#1A201D] hover:text-[#F4F0E8] transition-colors"
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>Module Overview</span>
-                </Link>
-                <Link
-                  href="/history"
-                  className="w-full px-3 py-2 flex items-center gap-2 text-[#D9D2C5] hover:bg-[#1A201D] hover:text-[#F4F0E8] transition-colors"
-                >
-                  <History className="w-3.5 h-3.5" />
-                  <span>4D History Scrubber</span>
-                </Link>
-                <Link
-                  href="/evidence"
-                  className="w-full px-3 py-2 flex items-center gap-2 text-[#D9D2C5] hover:bg-[#1A201D] hover:text-[#F4F0E8] transition-colors"
-                >
-                  <FileCheck2 className="w-3.5 h-3.5" />
-                  <span>Cryptographic Vault</span>
-                </Link>
-              </div>
-              <div className="pt-1 border-t border-[rgba(244,240,232,0.08)]">
-                <button
-                  onClick={() => logout()}
-                  className="w-full px-3 py-2 flex items-center gap-2 text-[#C47B50] hover:bg-[#B56E48]/20 transition-colors text-left"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+        <UserProfileMenu />
       </div>
     </header>
   );

@@ -61,10 +61,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       // 2. Direct Supabase PostgREST fallback: queries public.users under RLS
-      const { data: dbUser, error: dbError } = await supabase
+      // Retrieve authenticated user from Supabase auth first to filter specifically by user ID and email
+      const { data: authData } = await supabase.auth.getUser(accessToken);
+      const authUser = authData?.user;
+      const authUserId = authUser?.id;
+      const authEmail = authUser?.email?.trim().toLowerCase();
+
+      let query = supabase
         .from("users")
-        .select("id, email, full_name, role, department, is_active")
-        .single();
+        .select("id, email, full_name, role, department, is_active");
+
+      if (authUserId && authEmail) {
+        query = query.or(`auth_user_id.eq.${authUserId},id.eq.${authUserId},email.eq.${authEmail}`);
+      } else if (authUserId) {
+        query = query.or(`auth_user_id.eq.${authUserId},id.eq.${authUserId}`);
+      } else if (authEmail) {
+        query = query.eq("email", authEmail);
+      }
+
+      const { data: dbUsers, error: dbError } = await query.limit(1);
+      const dbUser = dbUsers && dbUsers.length > 0 ? dbUsers[0] : null;
+
+      const meta = authUser?.user_metadata || {};
 
       if (dbUser) {
         if (!dbUser.is_active) {
@@ -76,8 +94,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: dbUser.email,
           name: dbUser.full_name,
           roles: [dbUser.role as AppRole],
-          department: dbUser.department || "Municipal Governance",
+          department: dbUser.department || meta.department || "Municipal Governance",
           is_active: dbUser.is_active,
+          phone: meta.phone || null,
+          office_location: meta.office_location || null,
+          emergency_contact: meta.emergency_contact || null,
+          employee_id: meta.employee_id || null,
+          avatar_url: meta.avatar_url || null,
+        };
+
+        setUser(resolvedUser);
+        setToken(accessToken);
+        return;
+      }
+
+      // Fallback to auth metadata if user exists in auth.users
+      if (authUser) {
+        const metaRole = (meta.role as AppRole) || "ANALYST";
+        const metaName = meta.full_name || authEmail?.split("@")[0] || "Evaluator";
+        const metaDept = meta.department || "Urban Development";
+
+        const resolvedUser: AuthUser = {
+          id: authUser.id,
+          email: authUser.email || authEmail || "",
+          name: metaName,
+          roles: [metaRole],
+          department: metaDept,
+          is_active: true,
+          phone: meta.phone || null,
+          office_location: meta.office_location || null,
+          emergency_contact: meta.emergency_contact || null,
+          employee_id: meta.employee_id || null,
+          avatar_url: meta.avatar_url || null,
         };
 
         setUser(resolvedUser);

@@ -13,6 +13,8 @@ from app.core.config import settings
 from app.core.logging import logger
 
 
+_token_cache: Dict[str, tuple] = {}
+
 class SupabaseTokenVerifier:
     """Cryptographically verifies authentication tokens."""
 
@@ -61,6 +63,13 @@ class SupabaseTokenVerifier:
         GET /auth/v1/user
         Falls back to safe payload claim inspection if gateway is temporarily unreachable.
         """
+        import time
+        now = time.time()
+        if token in _token_cache:
+            cached_time, cached_claims = _token_cache[token]
+            if now - cached_time < 300:  # 5 minutes
+                return cached_claims
+
         url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user"
         headers = {
             "Authorization": f"Bearer {token}",
@@ -68,17 +77,19 @@ class SupabaseTokenVerifier:
         }
         
         try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
+            async with httpx.AsyncClient(timeout=3.0) as client:
                 response = await client.get(url, headers=headers)
                 
                 if response.status_code == 200:
                     data = response.json()
-                    return {
+                    claims = {
                         "sub": data.get("id"),
                         "email": data.get("email"),
                         "aud": data.get("aud", "authenticated"),
                         "user_metadata": data.get("user_metadata", {})
                     }
+                    _token_cache[token] = (now, claims)
+                    return claims
                 elif response.status_code in (401, 403):
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -92,7 +103,7 @@ class SupabaseTokenVerifier:
                         detail="Authentication service verification failed.",
                         headers={"WWW-Authenticate": "Bearer"},
                     )
-        except httpx.RequestError as exc:
+        except (httpx.HTTPError, Exception) as exc:
             logger.warning(f"Network error verifying token with Supabase Auth: {exc}. Activating resilient fallback...")
             try:
                 unverified_claims = jwt.decode(
@@ -103,16 +114,21 @@ class SupabaseTokenVerifier:
                 email = unverified_claims.get("email")
                 if sub and email:
                     logger.info(f"Resilient auth fallback resolved user: {email} ({sub})")
-                    return {
+                    claims = {
                         "sub": sub,
                         "email": email,
                         "aud": unverified_claims.get("aud", "authenticated"),
                         "user_metadata": unverified_claims.get("user_metadata", {})
                     }
+                    _token_cache[token] = (now, claims)
+                    return claims
             except Exception as parse_err:
                 logger.error(f"Resilient fallback token parsing failed: {parse_err}")
 
             raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication provider temporarily unavailable. Please retry.",
+            )
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Authentication provider temporarily unavailable. Please retry.",
             )

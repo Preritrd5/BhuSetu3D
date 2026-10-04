@@ -31,8 +31,10 @@ import {
   History,
   BarChart3,
   Shield,
+  User as UserIcon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { getInitials, getRoleDisplayName } from "@/components/layout/UserProfileMenu";
 import { SpatialHierarchyTreeResponse } from "@/types/property";
 import { SpatialLevel } from "@/components/workspace/WorkspaceBreadcrumb";
 
@@ -271,22 +273,34 @@ export function MobileHeader({
               </button>
             </div>
 
-            {/* User info */}
-            <div className="px-4 py-3 border-b border-[rgba(244,240,232,0.08)] bg-[#141816]/50">
+            {/* User info: dynamic initials, name, human-readable role (NO EMAIL) */}
+            <div className="px-4 py-3.5 border-b border-[rgba(244,240,232,0.08)] bg-[#141816]/70">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-[8px] bg-[#1A201D] border border-[rgba(244,240,232,0.12)] flex items-center justify-center text-[15px] text-[#C47B50] font-bold shrink-0">
-                  {user?.email?.charAt(0).toUpperCase() || "O"}
+                <div className="w-10 h-10 rounded-full bg-[#1C1613] border border-[#B56E48]/40 flex items-center justify-center text-[13px] text-[#E09F67] font-bold font-mono tracking-tight shrink-0 shadow-inner">
+                  {getInitials(user?.name)}
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[13px] font-semibold text-[#F4F0E8] truncate">{user?.name || "Official User"}</p>
-                  <p className="text-[11px] font-mono text-[#5A6B62] truncate">{user?.email || "admin@bhusetu.gov.in"}</p>
-                  <p className="text-[10px] font-mono text-[#2EB8B0] uppercase font-semibold">{user?.roles?.[0] || "ADMIN"}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-bold font-mono text-[#F4F0E8] truncate" title={user?.name}>
+                    {user?.name || "Official User"}
+                  </p>
+                  <p className="text-[11px] font-mono text-[#A2B3A8] font-medium truncate mt-0.5">
+                    {getRoleDisplayName(user?.roles?.[0])}
+                  </p>
                 </div>
               </div>
             </div>
 
             {/* Nav items */}
             <div className="flex-1 overflow-y-auto py-2">
+              <button
+                onClick={() => { setMenuOpen(false); onNavigate?.("/profile"); }}
+                className="w-full flex items-center gap-3 px-4 py-3.5 text-left text-[#A2B3A8] hover:bg-[#141816] hover:text-[#F4F0E8] transition-colors border-b border-[rgba(244,240,232,0.06)] mb-1"
+              >
+                <span className="text-[#A2B3A8]"><UserIcon className="w-5 h-5" /></span>
+                <span className="text-[14px] font-medium font-mono text-[#F4F0E8]">My Profile</span>
+                <ChevronRight className="w-4 h-4 text-[#5A6B62] ml-auto" />
+              </button>
+
               {[
                 { icon: <Home className="w-5 h-5" />, label: "3D City Twin", path: "/3d-city", active: true },
                 { icon: <Map className="w-5 h-5" />, label: "2D Cadastral Map", path: "/properties" },
@@ -315,10 +329,10 @@ export function MobileHeader({
             <div className="px-4 py-3 border-t border-[rgba(244,240,232,0.08)] shrink-0" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}>
               <button
                 onClick={() => { setMenuOpen(false); logout(); }}
-                className="w-full flex items-center gap-3 px-3 py-3 rounded-[8px] text-[#C47B50] hover:bg-[#B56E48]/15 transition-colors cursor-pointer"
+                className="w-full flex items-center gap-3 px-3 py-3 rounded-[8px] text-rose-400 hover:bg-rose-950/20 transition-colors cursor-pointer"
               >
-                <LogOut className="w-5 h-5" />
-                <span className="text-[14px] font-medium">Sign Out</span>
+                <LogOut className="w-5 h-5 text-rose-400" />
+                <span className="text-[14px] font-medium font-mono">Sign Out</span>
               </button>
             </div>
           </div>

@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+
 import Link from "next/link";
+
 import Image from "next/image";
+
 import {
   Compass,
   Menu,
@@ -44,7 +47,15 @@ export function LandingNavbar() {
 
   // IntersectionObserver to dynamically highlight the current section in view
   useEffect(() => {
-    const sectionIds = ["platform", "pillars", "hierarchy", "evidence", "intelligence", "workflow"];
+    const sectionIds = [
+      "platform",
+      "pillars",
+      "hierarchy",
+      "evidence",
+      "intelligence",
+      "workflow",
+    ];
+
     const sectionElements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -73,11 +84,16 @@ export function LandingNavbar() {
   }, []);
 
   // Smooth scroll handler for anchor links
-  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+  const handleNavClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
     if (href.startsWith("#")) {
       e.preventDefault();
+
       const targetId = href.substring(1);
       const targetElement = document.getElementById(targetId);
+
       if (targetElement) {
         const offset = 76;
         const bodyRect = document.body.getBoundingClientRect().top;
@@ -89,24 +105,26 @@ export function LandingNavbar() {
           top: offsetPosition,
           behavior: "smooth",
         });
+
         setActiveSection(targetId);
       }
+
       setMobileMenuOpen(false);
     }
   };
 
   return (
     <header
-      className={`sticky top-0 z-50 w-full transition-all duration-200 select-none ${
+      className={`sticky top-0 z-50 w-auto mx-5 sm:mx-6 lg:mx-8 xl:mx-10 mt-4 rounded-full border-[2.5px] border-[#B56E48]/70 transition-all duration-200 select-none ${
         isScrolled
-          ? "h-[74px] bg-[#0F1210]/95 backdrop-blur-md"
+          ? "h-[74px] bg-[#0F1210]/95 backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.08)]"
           : "h-[78px] bg-transparent"
       }`}
     >
       {/* 3-Zone Stable Desktop Layout: LEFT (Brand) · CENTER (Navigation) · RIGHT (Sign In) */}
       <div className="w-full h-full px-6 sm:px-8 lg:px-12 xl:px-16 grid grid-cols-[auto_1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-4">
         {/* ============================================================ */}
-        {/* ZONE 1 (LEFT): BhuSetu 3D Brand Anchor                       */}
+        {/* ZONE 1 (LEFT): BhuSetu 3D Brand Anchor                     */}
         {/* ============================================================ */}
         <div className="flex items-center justify-start">
           <Link
@@ -122,7 +140,7 @@ export function LandingNavbar() {
                 height={44}
                 priority
                 className="w-full h-full object-contain"
-              />
+              />n
             </div>
 
             {/* Product Name & Institutional Descriptor */}
@@ -130,6 +148,7 @@ export function LandingNavbar() {
               <span className="font-sans text-xl sm:text-[22px] lg:text-[24px] font-bold tracking-tight text-[#F4F0E8] leading-tight">
                 BhuSetu 3D
               </span>
+
               {/* <span className="text-xs sm:text-[13px] text-[#77867C] font-mono tracking-tight block leading-tight mt-0.5">
                 Evidence-Backed Spatial Intelligence
               </span> */}
@@ -184,7 +203,7 @@ export function LandingNavbar() {
         </nav>
 
         {/* ============================================================ */}
-        {/* ZONE 3 (RIGHT): Filled Sign In Button + Mobile Toggle        */}
+        {/* ZONE 3 (RIGHT): Filled Sign In Button + Mobile Toggle       */}
         {/* ============================================================ */}
         <div className="flex items-center justify-end gap-3">
           {/* Filled Accent Sign In Button */}
@@ -203,17 +222,24 @@ export function LandingNavbar() {
             aria-expanded={mobileMenuOpen}
             className="lg:hidden p-2.5 rounded-[6px] bg-[#141816] border border-[rgba(244,240,232,0.1)] text-[#D9D2C5] hover:text-[#F4F0E8] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#B56E48] cursor-pointer"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? (
+              <X className="w-5 h-5" />
+            ) : (
+              <Menu className="w-5 h-5" />
+            )}
           </button>
         </div>
       </div>
 
       {/* ============================================================ */}
-      {/* Mobile Drawer Navigation Menu                                */}
+      {/* Mobile Drawer Navigation Menu                                 */}
       {/* ============================================================ */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed top-[74px] left-0 w-full bg-[#0F1210]/98 backdrop-blur-xl border-b border-[rgba(244,240,232,0.1)] p-6 flex flex-col gap-4 animate-in fade-in duration-200 shadow-2xl z-50">
-          <nav aria-label="Mobile Navigation" className="flex flex-col gap-1 font-sans text-sm">
+          <nav
+            aria-label="Mobile Navigation"
+            className="flex flex-col gap-1 font-sans text-sm"
+          >
             {NAV_LINKS.map((link) => {
               const sectionTarget = link.href.replace("#", "");
               const isActive = activeSection === sectionTarget;
@@ -231,6 +257,7 @@ export function LandingNavbar() {
                 >
                   <div className="flex items-center gap-2">
                     <span className="text-[15px]">{link.label}</span>
+
                     {link.badge && (
                       <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[#141816] text-[#77867C] border border-[rgba(244,240,232,0.08)]">
                         {link.badge}

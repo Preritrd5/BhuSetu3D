@@ -19,6 +19,11 @@ export interface AuthUser {
   roles: AppRole[];
   department?: string | null;
   is_active: boolean;
+  phone?: string | null;
+  office_location?: string | null;
+  emergency_contact?: string | null;
+  employee_id?: string | null;
+  avatar_url?: string | null;
 }
 
 export interface AuthContextType {
