@@ -206,14 +206,6 @@ export const AuthBrandPanel: React.FC<AuthBrandPanelProps> = ({ mode }) => {
         </div>
       </div>
 
-      {/* Bottom Footer: Trust / Technology Statement */}
-      <div className="relative z-10 pt-6 mt-6 border-t border-[rgba(244,240,232,0.08)] flex items-center justify-between text-[11px] font-mono text-[#77867C]">
-        <div className="flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#23847D]" />
-          <span>Protected by Supabase Authentication</span>
-        </div>
-        <span className="text-[#6F7772] text-[10px]">v2.0.0 · EPSG:32643</span>
-      </div>
     </div>
   );
 };
