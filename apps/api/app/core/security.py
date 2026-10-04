@@ -129,9 +129,6 @@ class SupabaseTokenVerifier:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Authentication provider temporarily unavailable. Please retry.",
             )
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Authentication provider temporarily unavailable. Please retry.",
-            )
 
 
 def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
