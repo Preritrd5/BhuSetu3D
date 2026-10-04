@@ -3,39 +3,12 @@
  * Identity verification, role authorization, and session resolution.
  */
 import { AuthUser } from "@/types/auth";
-import { getApiBaseUrl } from "@/lib/api/config";
+import { getApiBaseUrl, getApiCandidates } from "@/lib/api/config";
 
 export interface LoginResponse {
   access_token: string;
   token_type: string;
   user: AuthUser;
-}
-
-/**
- * Returns candidate API base URLs ordered by reliability.
- * In production: strictly returns the authoritative Render production URL.
- * In development: includes local dev endpoints.
- */
-function getApiCandidates(): string[] {
-  const primaryUrl = getApiBaseUrl();
-
-  const isProduction =
-    process.env.NODE_ENV === "production" ||
-    (typeof window !== "undefined" &&
-      (window.location.hostname.includes("vercel.app") ||
-        window.location.hostname === "bhusetu3d.com" ||
-        window.location.protocol === "https:"));
-
-  if (isProduction) {
-    return [primaryUrl];
-  }
-
-  // Local development candidates
-  const candidates: string[] = [primaryUrl];
-  candidates.push("http://127.0.0.1:8000/api/v1");
-  candidates.push("http://localhost:8000/api/v1");
-
-  return Array.from(new Set(candidates));
 }
 
 export interface EvaluatorRecord {

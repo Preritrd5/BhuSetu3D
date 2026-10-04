@@ -11,6 +11,7 @@ import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigationDrawer } from "@/hooks/useNavigationDrawer";
+import { NotificationMenu } from "@/components/layout/NotificationMenu";
 import { UserProfileMenu } from "@/components/layout/UserProfileMenu";
 
 export function TopBar() {
@@ -72,7 +73,10 @@ export function TopBar() {
       {/* User Session & Actions */}
       <div className="flex items-center gap-2.5 sm:gap-3.5">
         {isAuthenticated && user ? (
-          <UserProfileMenu />
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <NotificationMenu />
+            <UserProfileMenu />
+          </div>
         ) : (
           <div className="flex items-center gap-2.5">
             <Link

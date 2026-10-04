@@ -20,6 +20,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { NotificationMenu } from "@/components/layout/NotificationMenu";
 import { UserProfileMenu } from "@/components/layout/UserProfileMenu";
 import { SpatialHierarchyTreeResponse } from "@/types/property";
 
@@ -389,6 +390,9 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         >
           <Layers className="w-4 h-4" />
         </Link>
+
+        {/* Notifications */}
+        <NotificationMenu />
 
         {/* User profile */}
         <UserProfileMenu />

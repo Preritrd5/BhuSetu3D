@@ -34,6 +34,7 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { NotificationMenu } from "@/components/layout/NotificationMenu";
 import { getInitials, getRoleDisplayName } from "@/components/layout/UserProfileMenu";
 import { SpatialHierarchyTreeResponse } from "@/types/property";
 import { SpatialLevel } from "@/components/workspace/WorkspaceBreadcrumb";
@@ -162,6 +163,11 @@ export function MobileHeader({
         >
           <Search className="w-5 h-5" />
         </button>
+
+        {/* Notifications button */}
+        <NotificationMenu
+          triggerClassName="w-11 h-11 rounded-[8px] p-0"
+        />
 
         {/* Menu icon button */}
         <button
