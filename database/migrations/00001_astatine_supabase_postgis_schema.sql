@@ -1,6 +1,6 @@
 -- ============================================================================
--- ASTATINE: CANONICAL SUPABASE POSTGRESQL + POSTGIS MIGRATION SCRIPT
--- Project Name: ASTATINE
+-- BhuSetu: CANONICAL SUPABASE POSTGRESQL + POSTGIS MIGRATION SCRIPT
+-- Project Name: BhuSetu
 -- Team: TANTRAKATHA
 -- Hackathon: Smart India Hackathon 2026 (SIH 2026) | Problem Statement: SIH26011
 -- Target Database: Supabase Managed PostgreSQL 16 + PostGIS 3.4

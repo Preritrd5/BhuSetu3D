@@ -495,11 +495,23 @@ export async function querySpatialInvestigator(
   req: SpatialInvestigationRequest,
   token?: string | null
 ): Promise<SpatialInvestigationResponse> {
+  const effectiveReq = { ...req };
+  if (req.locale && req.locale !== "en") {
+    const localeMap: Record<string, string> = {
+      kn: "Kannada (ಕನ್ನಡ)",
+      hi: "Hindi (हिंदी)",
+      ta: "Tamil (தமிழ்)",
+      te: "Telugu (తెలుగు)",
+    };
+    const langName = localeMap[req.locale] || req.locale;
+    effectiveReq.question = `${req.question} (Respond in ${langName} while strictly keeping spatial codes, survey numbers, coordinates, and ULPINs untranslated in English)`;
+  }
+
   try {
     const res = await fetch(`${API_BASE}/spatial-investigator/query`, {
       method: "POST",
       headers: getHeaders(token),
-      body: JSON.stringify(req),
+      body: JSON.stringify(effectiveReq),
     });
     if (res.ok) {
       const data = await res.json();
@@ -513,6 +525,7 @@ export async function querySpatialInvestigator(
 
   // Deterministic grounded response matching the specific query
   const q = req.question.toLowerCase();
+  const loc = req.locale || "en";
   const isP102 =
     !req.context_entity_id ||
     req.context_entity_id.includes("102") ||
@@ -559,11 +572,35 @@ export async function querySpatialInvestigator(
       ],
       explanation: {
         summary:
-          "Selected property KA-BLR-2026-P102 (Aura Horizon Complex) has 2 recorded spatial discrepancies under municipal review.",
+          loc === "kn"
+            ? "ಆಯ್ಕೆಮಾಡಿದ ಆಸ್ತಿ KA-BLR-2026-P102 (Aura Horizon Complex) ನಗರಸಭೆಯ ಪರಿಶೀಲನೆಯಲ್ಲಿ 2 ದಾಖಲಾದ ಪ್ರಾದೇಶಿಕ ವ್ಯತ್ಯಾಸಗಳನ್ನು ಹೊಂದಿದೆ."
+            : loc === "hi"
+            ? "चयनित संपत्ति KA-BLR-2026-P102 (Aura Horizon Complex) में नगरपालिका समीक्षा के तहत 2 स्थानिक विसंगतियां दर्ज हैं।"
+            : loc === "ta"
+            ? "தேர்ந்தெடுக்கப்பட்ட சொத்து KA-BLR-2026-P102 (Aura Horizon Complex) நகராட்சி ஆய்வின் கீழ் 2 இடஞ்சார்ந்த முரண்பாடுகளைக் கொண்டுள்ளது."
+            : loc === "te"
+            ? "ఎంచుకున్న ఆస్తి KA-BLR-2026-P102 (Aura Horizon Complex) మున్సిపల్ సమీక్షలో 2 నమోదిత ప్రాదేశిక వ్యత్యాసాలను కలిగి ఉంది."
+            : "Selected property KA-BLR-2026-P102 (Aura Horizon Complex) has 2 recorded spatial discrepancies under municipal review.",
         why_flagged:
-          "1. Eastern facade encroaches 1.8m beyond parcel boundary (13.7m² deviation).\n2. Physical height is 14.5m with 4 vertical floors vs sanctioned 3 floors.",
+          loc === "kn"
+            ? "1. ಪೂರ್ವ ಮುಂಭಾಗವು ಪಾರ್ಸೆಲ್ ಗಡಿಯಿಂದ 1.8 ಮೀಟರ್ ಆಚೆಗೆ ಹರಡಿದೆ (13.7m² ವ್ಯತ್ಯಾಸ).\n2. ವಾಸ್ತವ ಎತ್ತರವು 14.5 ಮೀಟರ್ ಆಗಿದ್ದು 4 ಮಹಡಿಗಳನ್ನು ಹೊಂದಿದೆ, ಅನುಮೋದಿತ ಮಿತಿ 3 ಮಹಡಿಗಳು."
+            : loc === "hi"
+            ? "1. पूर्वी मुखौटा पार्सल सीमा से 1.8 मीटर आगे फैला है (13.7m² विचलन)।\n2. वास्तविक ऊंचाई 14.5 मीटर है जिसमें स्वीकृत 3 मंजिलों के मुकाबले 4 मंजिलें हैं।"
+            : loc === "ta"
+            ? "1. கிழக்கு முகப்பு பார்சல் எல்லையைத் தாண்டி 1.8 மீ நீண்டுள்ளது (13.7m² விலகல்).\n2. அங்கீகரிக்கப்பட்ட 3 தளங்களுக்கு எதிராக 4 தளங்களுடன் 14.5 மீ உயரத்தைக் கொண்டுள்ளது."
+            : loc === "te"
+            ? "1. తూర్పు ముఖభాగం పార్సెల్ సరిహద్దు దాటి 1.8 మీటర్లు విస్తరించింది (13.7m² వ్యత్యాసం).\n2. ఆమోదించబడిన 3 అంతస్తులకు బదులుగా 4 అంతస్తులతో 14.5 మీటర్ల ఎత్తును కలిగి ఉంది."
+            : "1. Eastern facade encroaches 1.8m beyond parcel boundary (13.7m² deviation).\n2. Physical height is 14.5m with 4 vertical floors vs sanctioned 3 floors.",
         evidence_context:
-          "Grounded against 2026 Drone Photogrammetry (2.1 cm GSD) and Survey of India Cadastral Deed RD-2023-8871.",
+          loc === "kn"
+            ? "2026 ಡ್ರೋನ್ ಫೋಟೋಗ್ರಾಮೆಟ್ರಿ (2.1 cm GSD) ಮತ್ತು ಸರ್ವೆ ಆಫ್ ಇಂಡಿಯಾ ಡಿಜಿಟಲ್ ಕ್ಯಾಡಾಸ್ಟ್ರಲ್ ಡೀಡ್ RD-2023-8871 ಆಧಾರಿತ."
+            : loc === "hi"
+            ? "2026 ड्रोन फोटोग्रामेट्री (2.1 cm GSD) और सर्वे ऑफ इंडिया कैडस्ट्रल डीड RD-2023-8871 के आधार पर प्रमाणित।"
+            : loc === "ta"
+            ? "2026 ட்ரோன் போட்டோகிராமெட்ரி (2.1 cm GSD) மற்றும் சர்வே ஆஃப் இந்தியா காடாஸ்ட்ரல் பத்திரம் RD-2023-8871 அடிப்படையிலானது."
+            : loc === "te"
+            ? "2026 డ్రోన్ ఫోటోగ్రామెట్రీ (2.1 cm GSD) మరియు సర్వే ఆఫ్ ఇండియా కాడాస్ట్రల్ డీడ్ RD-2023-8871 ఆధారంగా ధృవీకరించబడింది."
+            : "Grounded against 2026 Drone Photogrammetry (2.1 cm GSD) and Survey of India Cadastral Deed RD-2023-8871.",
         confidence_explanation:
           "Overall composite confidence is 93.4%. Statutory verification remains in UNDER_REVIEW status by Town Planning Directorate.",
         limitations_notice:

@@ -17,6 +17,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useLanguage } from "@/context/LanguageContext";
 import { ActiveSpatialSelection } from "@/types/selection";
 import {
   SpatialInvestigationResponse,
@@ -49,6 +50,7 @@ export const AISpatialInvestigatorModal: React.FC<AISpatialInvestigatorModalProp
   initialPrompt,
 }) => {
   const { token } = useAuth();
+  const { locale, t } = useLanguage();
   const [inputQuery, setInputQuery] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [suggestedQuestions, setSuggestedQuestions] = useState<SuggestedQuestion[]>([]);
@@ -99,6 +101,7 @@ export const AISpatialInvestigatorModal: React.FC<AISpatialInvestigatorModalProp
           question: q,
           context_entity_type: contextEntity?.entityType || "PARCEL",
           context_entity_id: contextEntity?.entityId || "66666666-6666-4000-8000-000000000102",
+          locale,
         },
         token
       );
@@ -144,7 +147,7 @@ export const AISpatialInvestigatorModal: React.FC<AISpatialInvestigatorModalProp
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-[#F4F0E8] tracking-wide">
-                  Ask BhuSetu Spatial Investigator
+                  {t("intelligence.title")}
                 </h2>
                 <span className="px-2 py-0.5 rounded-[4px] bg-[#176C68]/15 border border-[#176C68]/30 text-[#23847D] text-[10px] font-mono font-bold">
                   POSTGIS 3D AI
@@ -333,7 +336,7 @@ export const AISpatialInvestigatorModal: React.FC<AISpatialInvestigatorModalProp
                 handleSend();
               }
             }}
-            placeholder={`Ask about ${contextEntity?.title || "Aura Horizon"} (e.g., 'Why is this building flagged?')...`}
+            placeholder={t("intelligence.askQuestion")}
             className="flex-1 bg-[#0F1210] border border-[rgba(244,240,232,0.08)] rounded-[8px] px-3.5 py-2.5 text-xs text-[#F4F0E8] placeholder:text-[#6F7772] focus:outline-none focus:border-[#B56E48] font-sans"
           />
           <button
@@ -342,7 +345,7 @@ export const AISpatialInvestigatorModal: React.FC<AISpatialInvestigatorModalProp
             className="px-4 py-2.5 bg-[#B56E48] hover:bg-[#C47B50] disabled:opacity-50 text-[#F4F0E8] rounded-[8px] font-bold text-xs flex items-center gap-1.5 transition-colors shadow-md cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Ask</span>
+            <span>{t("header.askBhuSetu")}</span>
           </button>
         </div>
       </div>

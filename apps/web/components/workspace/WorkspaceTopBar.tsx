@@ -22,6 +22,8 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationMenu } from "@/components/layout/NotificationMenu";
 import { UserProfileMenu } from "@/components/layout/UserProfileMenu";
+import { LanguageSelector } from "@/components/layout/LanguageSelector";
+import { useLanguage } from "@/context/LanguageContext";
 import { SpatialHierarchyTreeResponse } from "@/types/property";
 
 interface WorkspaceTopBarProps {
@@ -55,6 +57,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
 }) => {
   const router = useRouter();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [selectedSearchIdx, setSelectedSearchIdx] = useState<number>(-1);
@@ -211,7 +214,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
               aria-controls="workspace-search-listbox"
               aria-haspopup="listbox"
               aria-label="Search cadastral parcels, 3D buildings, and units"
-              placeholder="Search parcel, building, ULPIN…"
+              placeholder={t("header.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -255,11 +258,11 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
             <button
               onClick={onOpenAI}
               className="flex items-center gap-1 px-2 py-1 rounded-[4px] bg-[#1A201D] border border-[rgba(244,240,232,0.12)] text-xs font-mono text-[#D9D2C5] hover:text-[#F4F0E8] hover:border-[#B56E48] transition-all shrink-0 cursor-pointer"
-              title="Ask BhuSetu Spatial Intelligence"
-              aria-label="Ask BhuSetu Spatial Intelligence"
+              title={t("header.askTooltip")}
+              aria-label={t("header.askTooltip")}
             >
               <Sparkles className="w-3.5 h-3.5 text-[#C47B50]" />
-              <span className="hidden sm:inline font-semibold">Ask</span>
+              <span className="hidden sm:inline font-semibold">{t("header.askBhuSetu")}</span>
             </button>
           </div>
 
@@ -331,7 +334,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
           title="Instant 1-Click Flagship Demo: Inspect Aura Horizon Discrepancy"
         >
           <span className="w-2 h-2 rounded-full bg-[#B56E48] shrink-0" />
-          <span className="text-[#A2B3A8] shrink-0 text-xs">Target:</span>
+          <span className="text-[#A2B3A8] shrink-0 text-xs">{t("header.targetDemo")}</span>
           <span className="text-[#F4F0E8] font-semibold truncate min-w-0">
             Aura Horizon Commercial
           </span>
@@ -342,18 +345,18 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         </button>
       </div>
 
-      {/* ── ZONE 3: Right — KPI compact + Mode switch + User ────────────── */}
+      {/* ── ZONE 3: Right — KPI compact + Mode switch + Bell + Language + User ────────────── */}
       <div className="flex items-center gap-1.5 shrink-0 ml-auto">
 
         {/* Compact KPI — shown only on xl+ to avoid crowding */}
         <div className="hidden xl:flex items-center gap-1 bg-[#141816] border border-[rgba(244,240,232,0.10)] px-2.5 py-1.5 rounded-[6px] text-[11px] font-mono">
-          <span className="text-[#A2B3A8]">Parcels</span>
+          <span className="text-[#A2B3A8]">{t("header.parcels")}</span>
           <span className="text-[#23847D] font-bold ml-0.5">{stats.parcels}</span>
           <span className="mx-1.5 text-[rgba(244,240,232,0.2)]">·</span>
-          <span className="text-[#A2B3A8]">Twins</span>
+          <span className="text-[#A2B3A8]">{t("header.twins")}</span>
           <span className="text-[#23847D] font-bold ml-0.5">{stats.buildings}</span>
           <span className="mx-1.5 text-[rgba(244,240,232,0.2)]">·</span>
-          <span className="text-[#A2B3A8]">Quality</span>
+          <span className="text-[#A2B3A8]">{t("header.quality")}</span>
           <span className="text-[#F4F0E8] font-bold ml-0.5">{stats.qualityIndex}%</span>
         </div>
 
@@ -369,7 +372,9 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
             }`}
           >
             <Compass className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{activeMode === "3D" ? "3D Twin" : "2D Cadastre"}</span>
+            <span className="hidden sm:inline">
+              {activeMode === "3D" ? t("header.mode3D") : t("header.mode2D")}
+            </span>
           </button>
         ) : (
           <Link
@@ -377,7 +382,7 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
             className="flex items-center gap-1.5 px-3 py-2 rounded-[6px] bg-[#141816] border border-[rgba(244,240,232,0.10)] text-[#A2B3A8] hover:text-[#F4F0E8] text-[12px] font-mono transition-colors"
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">2D Cadastre</span>
+            <span className="hidden sm:inline">{t("header.mode2D")}</span>
           </Link>
         )}
 
@@ -385,14 +390,17 @@ export const WorkspaceTopBar: React.FC<WorkspaceTopBarProps> = ({
         <Link
           href="/overview"
           className="p-2 rounded-[6px] bg-[#141816] border border-[rgba(244,240,232,0.10)] hover:border-[rgba(244,240,232,0.2)] text-[#5A6B62] hover:text-[#A2B3A8] transition-colors"
-          title="All System Intelligence Modules"
-          aria-label="All System Intelligence Modules"
+          title={t("header.modules")}
+          aria-label={t("header.modules")}
         >
           <Layers className="w-4 h-4" />
         </Link>
 
         {/* Notifications */}
         <NotificationMenu />
+
+        {/* Language Selector */}
+        <LanguageSelector />
 
         {/* User profile */}
         <UserProfileMenu />

@@ -31,6 +31,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/context/LanguageContext";
 
 export type NotificationCategory =
   | "SPATIAL_DISCREPANCY"
@@ -127,6 +128,7 @@ export function NotificationMenu({
   triggerClassName,
   initialNotifications = [],
 }: NotificationMenuProps) {
+  const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
   const [activeTab, setActiveTab] = useState<"all" | "unread">("all");
@@ -257,10 +259,10 @@ export function NotificationMenu({
           <div className="px-4 py-3 border-b border-[rgba(244,240,232,0.08)] bg-[#121614]/90 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-[#F4F0E8] font-mono tracking-tight">
-                Notifications
+                {t("notifications.title")}
               </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#1A201D] text-[#A2B3A8] border border-[rgba(244,240,232,0.08)]">
-                {unreadCount > 0 ? `${unreadCount} unread` : "0 unread"}
+                {unreadCount > 0 ? t("notifications.unreadCount", { count: unreadCount }) : t("notifications.zeroUnread")}
               </span>
             </div>
 
@@ -271,7 +273,7 @@ export function NotificationMenu({
                   onClick={handleMarkAllAsRead}
                   className="text-[11px] font-mono text-[#A2B3A8] hover:text-[#F4F0E8] transition-colors cursor-pointer"
                 >
-                  Mark all read
+                  {t("notifications.markAllRead")}
                 </button>
               )}
               <button
@@ -298,7 +300,7 @@ export function NotificationMenu({
                     : "border-transparent text-[#5A6B62] hover:text-[#A2B3A8]"
                 )}
               >
-                All ({notifications.length})
+                {t("notifications.allTab", { count: notifications.length })}
               </button>
               <button
                 type="button"
@@ -310,7 +312,7 @@ export function NotificationMenu({
                     : "border-transparent text-[#5A6B62] hover:text-[#A2B3A8]"
                 )}
               >
-                Unread ({unreadCount})
+                {t("notifications.unreadTab", { count: unreadCount })}
               </button>
             </div>
           )}
@@ -368,7 +370,7 @@ export function NotificationMenu({
                               }}
                               className="inline-flex items-center gap-1 text-[11px] font-mono text-[#2EB8B0] hover:underline"
                             >
-                              <span>View details</span>
+                              <span>{t("common.viewDetails")}</span>
                               <ExternalLink className="w-3 h-3" />
                             </Link>
                           )}
@@ -379,7 +381,7 @@ export function NotificationMenu({
                               className="inline-flex items-center gap-1 text-[11px] font-mono text-[#5A6B62] hover:text-[#A2B3A8]"
                             >
                               <Check className="w-3 h-3" />
-                              <span>Mark read</span>
+                              <span>{t("common.markRead")}</span>
                             </button>
                           )}
                         </div>
@@ -395,16 +397,16 @@ export function NotificationMenu({
                   <BellOff className="w-5 h-5 text-[#8C988F]" />
                 </div>
                 <h4 className="font-mono text-sm font-semibold text-[#F4F0E8] tracking-tight">
-                  No new notifications
+                  {t("notifications.emptyTitle")}
                 </h4>
                 <p className="text-xs text-[#8C988F] max-w-[270px] leading-relaxed mt-1 font-sans">
-                  Your spatial workspace is up to date. Institutional alerts, discrepancy reports, and processing tasks will appear here.
+                  {t("notifications.emptySubtitle")}
                 </p>
 
                 {/* Monitored Channels Guide */}
                 <div className="w-full mt-5 pt-4 border-t border-[rgba(244,240,232,0.08)] text-left">
                   <span className="text-[10px] font-mono uppercase tracking-widest text-[#5A6B62] font-semibold block mb-2">
-                    Monitored Event Streams
+                    {t("notifications.monitoredStreams")}
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
                     {NOTIFICATION_CHANNELS.slice(0, 4).map((ch) => {
@@ -434,10 +436,10 @@ export function NotificationMenu({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#23847D] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#2EB8B0]" />
               </span>
-              <span className="text-[#8C988F]">Event Bus: Active</span>
+              <span className="text-[#8C988F]">{t("notifications.eventBusActive")}</span>
             </div>
 
-            <span className="text-[10px] text-[#5A6B62]">Real-time Sync</span>
+            <span className="text-[10px] text-[#5A6B62]">{t("notifications.realTimeSync")}</span>
           </div>
         </div>
       )}

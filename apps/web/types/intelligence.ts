@@ -200,6 +200,7 @@ export interface SpatialInvestigationRequest {
   context_entity_id?: string;
   context_map_extent?: number[];
   session_id?: string;
+  locale?: string;
 }
 
 export interface SpatialInvestigationResponse {

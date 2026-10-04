@@ -56,6 +56,7 @@ export const metadata: Metadata = {
 };
 
 import { NavigationDrawerProvider } from "@/hooks/useNavigationDrawer";
+import { LanguageProvider } from "@/context/LanguageContext";
 
 export default function RootLayout({
   children,
@@ -65,13 +66,16 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen bg-[#141816] text-[#F4F0E8] flex flex-col antialiased">
-        <AuthProvider>
-          <NavigationDrawerProvider>
-            <TopBar />
-            <div className="flex-1 flex flex-col w-full overflow-hidden">{children}</div>
-          </NavigationDrawerProvider>
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <NavigationDrawerProvider>
+              <TopBar />
+              <div className="flex-1 flex flex-col w-full overflow-hidden">{children}</div>
+            </NavigationDrawerProvider>
+          </AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );
 }
+

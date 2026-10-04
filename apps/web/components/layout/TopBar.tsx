@@ -13,11 +13,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { useNavigationDrawer } from "@/hooks/useNavigationDrawer";
 import { NotificationMenu } from "@/components/layout/NotificationMenu";
 import { UserProfileMenu } from "@/components/layout/UserProfileMenu";
+import { LanguageSelector } from "@/components/layout/LanguageSelector";
+import { useLanguage } from "@/context/LanguageContext";
 
 export function TopBar() {
   const pathname = usePathname();
   const { user, isAuthenticated, isLoading } = useAuth();
   const { toggleDrawer } = useNavigationDrawer();
+  const { t } = useLanguage();
 
   // Hide navbar completely whenever session / auth is validating, or on dedicated full-screen views
   if (
@@ -64,7 +67,7 @@ export function TopBar() {
               </span>
             </div>
             <span className="hidden md:block text-xs text-[#A7B3AB] truncate max-w-[280px] md:max-w-none font-sans mt-0.5">
-              Evidence-Backed 3D Property Intelligence Platform
+              {t("common.tagline")}
             </span>
           </div>
         </Link>
@@ -75,21 +78,23 @@ export function TopBar() {
         {isAuthenticated && user ? (
           <div className="flex items-center gap-2 sm:gap-2.5">
             <NotificationMenu />
+            <LanguageSelector />
             <UserProfileMenu />
           </div>
         ) : (
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <LanguageSelector />
             <Link
               href="/login"
               className="px-4 py-2 rounded-[6px] bg-[#141816] hover:bg-[#1A201D] border border-[rgba(244,240,232,0.12)] hover:border-[rgba(244,240,232,0.25)] text-[#F4F0E8] text-xs sm:text-sm font-mono font-medium transition-all"
             >
-              Sign In
+              {t("header.signIn")}
             </Link>
             <Link
               href="/overview"
               className="px-4 py-2 rounded-[6px] bg-[#B56E48] hover:bg-[#C47B50] text-[#F4F0E8] text-xs sm:text-sm font-mono font-bold transition-all shadow-sm"
             >
-              Launch Platform
+              {t("header.launchPlatform")}
             </Link>
           </div>
         )}

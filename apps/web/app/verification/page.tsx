@@ -44,10 +44,12 @@ import {
   assignReviewer,
   verifyAuditChain,
 } from "@/lib/api/verification";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function VerificationQueuePage() {
   const router = useRouter();
   const { token, user } = useAuth();
+  const { t, formatNumber } = useLanguage();
 
   // State
   const [items, setItems] = useState<VerificationQueueItem[]>([]);
@@ -246,11 +248,11 @@ export default function VerificationQueuePage() {
                   </span>
                   <h1 className="text-xl sm:text-2xl font-bold font-mono tracking-tight text-[#F4F0E8] flex items-center gap-2">
                     <UserCheck className="w-5 h-5 sm:w-6 sm:h-6 text-[#C47B50]" />
-                    Statutory Verification Queue
+                    {t("verification.title")}
                   </h1>
                 </div>
                 <p className="text-xs sm:text-sm text-[#8C988F] mt-1 leading-relaxed">
-                  Maker-checker workflow converting algorithmic detections into legally defensible, human-verified spatial records.
+                  {t("verification.subtitle")}
                 </p>
               </div>
 
@@ -262,7 +264,7 @@ export default function VerificationQueuePage() {
                   title="Cryptographically verify SHA-256 hash chaining across all audit logs"
                 >
                   <Hash className="w-4 h-4 text-[#23847D]" />
-                  <span className="hidden sm:inline">Verify Audit Integrity</span>
+                  <span className="hidden sm:inline">{t("verification.verifyAuditIntegrity")}</span>
                   <span className="sm:hidden">Audit</span>
                 </button>
 
@@ -280,9 +282,7 @@ export default function VerificationQueuePage() {
             <div className="mt-4 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-[8px] bg-[#141816] border border-[#B56E48]/30 flex items-start gap-2.5 sm:gap-3 text-xs text-[#D9D2C5] font-sans">
               <ShieldAlert className="w-4 h-4 text-[#C47B50] shrink-0 mt-0.5" />
               <div>
-                <span className="font-semibold font-mono text-[#C47B50]">Legal Governance Rule: </span>
-                High algorithmic confidence does <span className="underline text-[#F4F0E8]">not</span> constitute verification.
-                All discrepancies require inspection of canonical primary evidence by an authorized officer prior to statutory confirmation.
+                {t("verification.legalNotice")}
               </div>
             </div>
           </header>
@@ -292,7 +292,7 @@ export default function VerificationQueuePage() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
               <div className="bg-[#141816] border border-[rgba(244,240,232,0.08)] rounded-[8px] p-4">
                 <div className="text-xs text-[#6F7772] font-medium flex items-center justify-between">
-                  <span>Total Findings</span>
+                  <span>{t("verification.totalFindings")}</span>
                   <Layers className="w-3.5 h-3.5 text-[#6F7772]" />
                 </div>
                 <div className="text-2xl font-bold text-[#F4F0E8] mt-1.5">
@@ -308,7 +308,7 @@ export default function VerificationQueuePage() {
                 }`}
               >
                 <div className="text-xs text-[#C47B50] font-medium flex items-center justify-between">
-                  <span>Unreviewed</span>
+                  <span>{t("verification.unreviewed")}</span>
                   <Clock className="w-3.5 h-3.5 text-[#C47B50]" />
                 </div>
                 <div className="text-2xl font-bold text-[#C47B50] mt-1.5">
@@ -324,7 +324,7 @@ export default function VerificationQueuePage() {
                 }`}
               >
                 <div className="text-xs text-[#D9D2C5] font-medium flex items-center justify-between">
-                  <span>In Review</span>
+                  <span>{t("verification.inReview")}</span>
                   <RefreshCw className="w-3.5 h-3.5 text-[#D9D2C5]" />
                 </div>
                 <div className="text-2xl font-bold text-[#D9D2C5] mt-1.5">
@@ -340,7 +340,7 @@ export default function VerificationQueuePage() {
                 }`}
               >
                 <div className="text-xs text-[#23847D] font-medium flex items-center justify-between">
-                  <span>Verified</span>
+                  <span>{t("verification.verified")}</span>
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#23847D]" />
                 </div>
                 <div className="text-2xl font-bold text-[#23847D] mt-1.5">
@@ -356,7 +356,7 @@ export default function VerificationQueuePage() {
                 }`}
               >
                 <div className="text-xs text-rose-400 font-medium flex items-center justify-between">
-                  <span>Rejected</span>
+                  <span>{t("verification.rejected")}</span>
                   <XCircle className="w-3.5 h-3.5 text-rose-400" />
                 </div>
                 <div className="text-2xl font-bold text-rose-400 mt-1.5">
@@ -372,7 +372,7 @@ export default function VerificationQueuePage() {
                 }`}
               >
                 <div className="text-xs text-purple-400 font-medium flex items-center justify-between">
-                  <span>Escalated</span>
+                  <span>{t("verification.escalated")}</span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-purple-400" />
                 </div>
                 <div className="text-2xl font-bold text-purple-400 mt-1.5">
@@ -386,7 +386,15 @@ export default function VerificationQueuePage() {
             <div className="bg-[#0F1210]/80 border border-[rgba(244,240,232,0.08)] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
               {/* Status Tab Group */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-                {["ALL", "UNREVIEWED", "IN_REVIEW", "VERIFIED", "REJECTED", "NEEDS_MORE_EVIDENCE", "ESCALATED"].map((st) => (
+                {[
+                  { key: "ALL", label: t("verification.allFindings") },
+                  { key: "UNREVIEWED", label: t("verification.unreviewed") },
+                  { key: "IN_REVIEW", label: t("verification.inReview") },
+                  { key: "VERIFIED", label: t("verification.verified") },
+                  { key: "REJECTED", label: t("verification.rejected") },
+                  { key: "NEEDS_MORE_EVIDENCE", label: t("verification.needsMoreEvidence") },
+                  { key: "ESCALATED", label: t("verification.escalated") },
+                ].map(({ key: st, label }) => (
                   <button
                     key={st}
                     onClick={() => { setSelectedStatus(st); setPage(1); }}
@@ -396,7 +404,7 @@ export default function VerificationQueuePage() {
                         : "text-[#6F7772] hover:text-[#F4F0E8] hover:bg-[#1A201D]/60"
                     }`}
                   >
-                    {st === "ALL" ? "All Findings" : st.replace(/_/g, " ")}
+                    {label}
                   </button>
                 ))}
               </div>
@@ -409,7 +417,7 @@ export default function VerificationQueuePage() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-                    placeholder="Search rule or explanation..."
+                    placeholder={t("verification.searchFindings")}
                     className="pl-8 pr-3 py-1.5 rounded-[6px] bg-[#0F1210] border border-[rgba(244,240,232,0.12)] text-[#F4F0E8] text-xs focus:outline-none focus:border-emerald-500 w-52"
                   />
                 </div>
@@ -419,7 +427,7 @@ export default function VerificationQueuePage() {
                   onChange={(e) => { setSelectedSeverity(e.target.value); setPage(1); }}
                   className="px-2.5 py-1.5 rounded-[6px] bg-[#0F1210] border border-[rgba(244,240,232,0.12)] text-[#F4F0E8] text-xs focus:outline-none focus:border-emerald-500"
                 >
-                  <option value="">All Severities</option>
+                  <option value="">{t("verification.allSeverities")}</option>
                   <option value="CRITICAL">Critical</option>
                   <option value="HIGH">High</option>
                   <option value="MEDIUM">Medium</option>
@@ -433,7 +441,7 @@ export default function VerificationQueuePage() {
                     onChange={(e) => { setUnassignedOnly(e.target.checked); setPage(1); }}
                     className="rounded bg-[#0F1210] border-[rgba(244,240,232,0.08)] text-emerald-500 focus:ring-0"
                   />
-                  Unassigned only
+                  {t("verification.unassignedOnly")}
                 </label>
               </div>
             </div>
@@ -452,13 +460,13 @@ export default function VerificationQueuePage() {
                 <table className="w-full text-left text-sm text-[#D9D2C5]">
                   <thead className="bg-[#0F1210]/60 text-[#6F7772] text-xs uppercase tracking-wider font-semibold border-b border-[rgba(244,240,232,0.08)]">
                     <tr>
-                      <th className="py-3.5 px-4">Finding / Rule</th>
-                      <th className="py-3.5 px-4">Entity</th>
-                      <th className="py-3.5 px-4">Measured Discrepancy</th>
-                      <th className="py-3.5 px-4">Confidence</th>
-                      <th className="py-3.5 px-4">Status</th>
-                      <th className="py-3.5 px-4">Reviewer</th>
-                      <th className="py-3.5 px-4 text-right">Action</th>
+                      <th className="py-3.5 px-4">{t("verification.findingRule")}</th>
+                      <th className="py-3.5 px-4">{t("verification.entity")}</th>
+                      <th className="py-3.5 px-4">{t("verification.measuredDiscrepancy")}</th>
+                      <th className="py-3.5 px-4">{t("verification.confidence")}</th>
+                      <th className="py-3.5 px-4">{t("common.status")}</th>
+                      <th className="py-3.5 px-4">{t("verification.reviewer")}</th>
+                      <th className="py-3.5 px-4 text-right">{t("verification.action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#6F7772]/60">
@@ -466,14 +474,14 @@ export default function VerificationQueuePage() {
                       <tr>
                         <td colSpan={7} className="py-12 text-center text-[#6F7772]">
                           <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#23847D] mb-2" />
-                          Loading statutory verification queue...
+                          {t("verification.loadingQueue")}
                         </td>
                       </tr>
                     ) : items.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="py-12 text-center text-[#6F7772]">
                           <CheckCircle2 className="w-8 h-8 mx-auto text-[#23847D]/50 mb-2" />
-                          No findings match the selected verification criteria.
+                          {t("verification.noFindings")}
                         </td>
                       </tr>
                     ) : (

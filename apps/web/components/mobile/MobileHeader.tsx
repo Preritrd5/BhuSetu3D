@@ -35,6 +35,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationMenu } from "@/components/layout/NotificationMenu";
+import { LanguageSelector } from "@/components/layout/LanguageSelector";
+import { useLanguage } from "@/context/LanguageContext";
 import { getInitials, getRoleDisplayName } from "@/components/layout/UserProfileMenu";
 import { SpatialHierarchyTreeResponse } from "@/types/property";
 import { SpatialLevel } from "@/components/workspace/WorkspaceBreadcrumb";
@@ -61,6 +63,7 @@ export function MobileHeader({
   onNavigate,
 }: MobileHeaderProps) {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -169,6 +172,11 @@ export function MobileHeader({
           triggerClassName="w-11 h-11 rounded-[8px] p-0"
         />
 
+        {/* Language Selector */}
+        <LanguageSelector
+          triggerClassName="h-11 px-2.5 rounded-[8px]"
+        />
+
         {/* Menu icon button */}
         <button
           onClick={() => setMenuOpen(true)}
@@ -188,7 +196,7 @@ export function MobileHeader({
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search parcel, building, ULPIN…"
+              placeholder={t("header.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="flex-1 bg-transparent text-[15px] font-mono text-[#F4F0E8] placeholder-[#5A6B62] outline-none min-w-0"
@@ -213,8 +221,8 @@ export function MobileHeader({
               <Sparkles className="w-5 h-5 text-[#2EB8B0]" />
             </div>
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold text-[#F4F0E8]">Ask BhuSetu AI</p>
-              <p className="text-[12px] text-[#5A6B62] font-mono">Natural language spatial queries</p>
+              <p className="text-[14px] font-semibold text-[#F4F0E8]">{t("header.askBhuSetu")} BhuSetu AI</p>
+              <p className="text-[12px] text-[#5A6B62] font-mono">{t("tools.investigatorDescription") || "Natural language spatial queries"}</p>
             </div>
             <ChevronRight className="w-4 h-4 text-[#5A6B62] ml-auto shrink-0" />
           </button>
@@ -303,17 +311,17 @@ export function MobileHeader({
                 className="w-full flex items-center gap-3 px-4 py-3.5 text-left text-[#A2B3A8] hover:bg-[#141816] hover:text-[#F4F0E8] transition-colors border-b border-[rgba(244,240,232,0.06)] mb-1"
               >
                 <span className="text-[#A2B3A8]"><UserIcon className="w-5 h-5" /></span>
-                <span className="text-[14px] font-medium font-mono text-[#F4F0E8]">My Profile</span>
+                <span className="text-[14px] font-medium font-mono text-[#F4F0E8]">{t("navigation.myProfile")}</span>
                 <ChevronRight className="w-4 h-4 text-[#5A6B62] ml-auto" />
               </button>
 
               {[
-                { icon: <Home className="w-5 h-5" />, label: "3D City Twin", path: "/3d-city", active: true },
-                { icon: <Map className="w-5 h-5" />, label: "2D Cadastral Map", path: "/properties" },
-                { icon: <BarChart3 className="w-5 h-5" />, label: "Analytics", path: "/analytics" },
-                { icon: <History className="w-5 h-5" />, label: "4D History", path: "/history" },
-                { icon: <Shield className="w-5 h-5" />, label: "Verification Queue", path: "/verification" },
-                { icon: <Sparkles className="w-5 h-5" />, label: "AI Investigator", path: "/spatial-investigator" },
+                { icon: <Home className="w-5 h-5" />, label: t("navigation.city3D"), path: "/3d-city", active: true },
+                { icon: <Map className="w-5 h-5" />, label: t("navigation.cadastre2D"), path: "/properties" },
+                { icon: <BarChart3 className="w-5 h-5" />, label: t("navigation.analytics"), path: "/analytics" },
+                { icon: <History className="w-5 h-5" />, label: t("navigation.history4D"), path: "/history" },
+                { icon: <Shield className="w-5 h-5" />, label: t("navigation.statutoryReview"), path: "/verification" },
+                { icon: <Sparkles className="w-5 h-5" />, label: t("navigation.aiInvestigator"), path: "/spatial-investigator" },
               ].map((item) => (
                 <button
                   key={item.path}
@@ -338,7 +346,7 @@ export function MobileHeader({
                 className="w-full flex items-center gap-3 px-3 py-3 rounded-[8px] text-rose-400 hover:bg-rose-950/20 transition-colors cursor-pointer"
               >
                 <LogOut className="w-5 h-5 text-rose-400" />
-                <span className="text-[14px] font-medium font-mono">Sign Out</span>
+                <span className="text-[14px] font-medium font-mono">{t("navigation.signOut")}</span>
               </button>
             </div>
           </div>

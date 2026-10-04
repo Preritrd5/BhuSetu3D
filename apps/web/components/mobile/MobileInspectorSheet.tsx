@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { ActiveSpatialSelection } from '@/types/selection';
+import { useLanguage } from '@/context/LanguageContext';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -112,6 +113,7 @@ export function MobileInspectorSheet({
   onClose,
   children,
 }: MobileInspectorSheetProps) {
+  const { t } = useLanguage();
   const [sheetState, setSheetState] = useState<SheetState>('CLOSED');
 
   // Sync isOpen prop → sheetState
@@ -193,7 +195,7 @@ export function MobileInspectorSheet({
 
               {/* Inspect button */}
               <span className="flex-shrink-0 inline-flex items-center px-3 py-1 rounded-md bg-[#C47B50] text-[#F4F0E8] text-xs font-semibold leading-none">
-                Inspect
+                {t("inspector.inspect")}
               </span>
             </div>
           </button>

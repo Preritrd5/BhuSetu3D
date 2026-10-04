@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigationDrawer } from "@/hooks/useNavigationDrawer";
+import { useLanguage } from "@/context/LanguageContext";
 import { AppRole } from "@/types/auth";
 import { Permission, hasRole, hasPermission } from "@/lib/auth/permissions";
 
@@ -194,9 +195,26 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user } = useAuth();
   const { isOpen, closeDrawer } = useNavigationDrawer();
+  const { t } = useLanguage();
 
   const userRole = user?.roles?.[0] || "PUBLIC_USER";
   const isAdmin = user?.roles?.includes("ADMIN") ?? false;
+
+  const getNavLabel = (item: NavItemDef) => {
+    const keyMap: Record<string, string> = {
+      overview: "navigation.overview",
+      verification: "navigation.statutoryReview",
+      "spatial-investigator": "navigation.aiInvestigator",
+      "city-3d": "navigation.city3D",
+      properties: "navigation.cadastre2D",
+      conflicts: "navigation.discrepancyEngine",
+      analysis: "navigation.spatialAnalysis",
+      vault: "navigation.cryptographicVault",
+      history: "navigation.history4D",
+      analytics: "navigation.analytics",
+    };
+    return keyMap[item.id] ? t(keyMap[item.id]) : item.label;
+  };
 
   // Filter operational items dynamically by authorized role and permission
   const authorizedOperationalItems = ALL_OPERATIONAL_ITEMS.filter((item) => {
@@ -288,7 +306,7 @@ export function Sidebar() {
                         : "text-[#94A3B8] group-hover:text-[#F4F0E8]"
                     )}
                   />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{getNavLabel(item)}</span>
                 </div>
 
                 {item.badge && (
