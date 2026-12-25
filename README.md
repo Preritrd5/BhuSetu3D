@@ -247,3 +247,7 @@ alembic -c database/alembic.ini upgrade head
 2. **Zero Mock Policy:** System telemetry and status indicators reflect real system states. Never hardcode successful states.
 3. **Evidence-Aware AI:** Derived metrics must be verifiable, mathematically grounded, and accompanied by confidence scores.
 4. **Security & Secrets:** Never commit real credentials, database passwords, or API keys to version control.
+
+## Project case study
+
+For additional project context, see the [BhuSetu3D (ASTATINE) case study](https://preritrd.vercel.app/projects/bhusetu3d) in Prerit R Deyagond's developer portfolio.
